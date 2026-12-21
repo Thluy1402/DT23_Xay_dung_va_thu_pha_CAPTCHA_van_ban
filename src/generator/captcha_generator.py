@@ -1,12 +1,19 @@
 """Module: src/generator/captcha_generator.py
 Assigned owner: Lũy
 Responsibility: Sinh ảnh gốc
-Input: generate(label, config)
-Output: ảnh Pillow
+Input: generate(label: str, config: Config, seed: int) -> Image
+Output: Theo chữ ký bên dưới, hiện chỉ khai báo.
 Development status: NOT_IMPLEMENTED
-AI assistance: Codex generated INIT01 under Lũy's direction.
+AI assistance: Codex generated INIT01 under Lũy's direction. Codex drafted L01 interfaces.
 """
 
-def generate(label, config):
-    """TODO: Sinh ảnh gốc theo docs/DATA_CONTRACT.md."""
+from PIL.Image import Image
+from src.common.contracts import Config
+
+
+def generate(label: str, config: Config, seed: int) -> Image:
+    """Từ nhãn hợp lệ và cấu hình tạo nền 160×64 trong bộ nhớ.
+
+    Dự kiến khi lỗi — ValueError. Hiện chưa triển khai.
+    """
     raise NotImplementedError("NOT_IMPLEMENTED")

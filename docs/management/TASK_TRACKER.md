@@ -2,12 +2,12 @@
 
 Nguồn trạng thái chính thức duy nhất. Lũy cập nhật khi nhận việc, mở PR, bị chặn và nghiệm thu. P0 trước P1 khi cùng sẵn sàng. Ghi người thực hiện thật và PR trong nhật ký. [Kế hoạch](../PROJECT_PLAN.md).
 
-INIT01–INIT04, ENV01 trên máy Lũy và GIT01 đã được chấp thuận. 15/15 vấn đề đã xử lý. GIT02 đang chuẩn bị bộ khung cho main và develop, chờ Lũy nghiệm thu. Mỗi thành viên vẫn phải xác minh môi trường máy riêng.
+INIT01–INIT04, ENV01 trên máy Lũy và GIT01 đã được chấp thuận. 15/15 vấn đề đã xử lý. Lũy đã nghiệm thu GIT02 tại cee2f3f. Mỗi thành viên vẫn phải xác minh môi trường máy riêng.
 
 |Mã|Phụ trách|Trạng thái|Ưu tiên|Hạn|Phụ thuộc|Đầu vào|Các bước|Tệp chính|Đầu ra|Nghiệm thu|
 |---|---|---|---|---|---|---|---|---|---|---|
 |INIT01|Lũy|Khung được duyệt tại INIT03|P0|Ngày 01|-|Yêu cầu ĐT23|Dựng khung, đối chiếu cây và chạy main|README.md, docs/, scripts/|Khung và hướng dẫn|Lũy nghiệm thu sau kiểm tra cú pháp và phân công|
-|L01|Lũy|Chưa bắt đầu|P0|Ngày 03|INIT01|Yêu cầu ba mức|Duyệt schema, khóa, seed, tài nguyên và quy mô cùng nhóm|config/captcha.json, src/common/, docs/DATA_CONTRACT.md|Hợp đồng v1|Bốn người xác nhận header, khóa, hai phạm vi và ms trong PR|
+|L01|Lũy|PENDING_TEAM_REVIEW · Lũy đã duyệt thiết kế, chờ xác nhận trong PR|P0|Ngày 03|INIT01|Yêu cầu ba mức|Duyệt schema, khóa, seed, tài nguyên và quy mô cùng nhóm|config/captcha.json, src/common/, docs/DATA_CONTRACT.md|Hợp đồng v1|Bốn người xác nhận header, khóa, hai phạm vi và ms trong PR|
 |L02|Lũy|Chưa bắt đầu|P0|Ngày 06|L01|Cấu hình đã duyệt|Sinh ba mức và bàn giao bộ smoke riêng ngày 06|src/generator/, tests/test_generator.py, data/captchas/|Generator và smoke|TC01–04 đạt, 50 nguồn × 3, ba bên đọc được|
 |L03|Lũy|Chưa bắt đầu|P0|Ngày 09|L02|Ảnh lab|Khóa manifest, common.csv, phiên bản và checksum trước đo|src/generator/dataset_builder.py, data/captchas/|Ảnh, manifest và 15 ID|TC05 đạt, không giao nguồn, đủ 5 ID test mỗi mức|
 |L04|Lũy|Chưa bắt đầu|P0|Ngày 13|L03,T02,A02,Q02|API đã review|Nối API đã duyệt bằng smoke, kiểm đường dẫn và import|main.py, requirements.txt, tests/test_integration.py|Bản develop thử|Đọc đúng schema, không chạy khi import. Đo đầy đủ tại L05|

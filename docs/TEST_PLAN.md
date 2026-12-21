@@ -46,3 +46,12 @@ TC14 kiểm từ chối không tạo dữ liệu, rút lui xóa phiên và bản
 Kiểm riêng Full Test Evaluation trên toàn test và Common Human-Machine Evaluation trên đúng 15 ID đã khóa trước dự đoán, 5 mỗi mức. So tập ID từng phương pháp với danh sách, không nhân bản dòng máy. Đối soát ≥10 người hoàn tất, ≥150 lượt hợp lệ, giờ đo, mẫu số và lượt loại. Thử thiếu hoặc thừa một ID phải báo chênh lệch.
 
 Đối chứng máy dùng Low trước và High sau trên các cặp cùng source_id của test. Giữ nhãn, ảnh nền, kích thước, seed, thiết bị, phiên bản, cấu hình xử lý và mô hình cố định, chỉ thay cấu hình nhiễu. Báo cả Medium. Trên tập chung so mô tả theo mức cho cả ba phương pháp, không gọi là ghép cặp theo nguồn nếu khác nguồn. Báo chênh lệch điểm phần trăm và ms, không giả định High kém hơn.
+
+### F · Kiểm giao diện 1.0.0 khi triển khai
+
+Đối chiếu từng hàm với [ma trận API](ARCHITECTURE.md). Các nhánh sau vẫn NOT RUN.
+
+- TC05 kiểm đủ 150 ảnh smoke, 40/5/5 nguồn, 15 ID test. Từ chối tráo checksum giữa profile, sai định dạng ID và trùng cặp nguồn/mức.
+- TC06–08 phân biệt lỗi trước đo với lỗi engine sau nạp. TC09–11 kiểm lô cuối N=1, chỉ số 0–31, checkpoint không tương thích và không truy cập test khi học.
+- TC12–14 thử gửi lại sau khởi động lại, kiểm từ chối UUID sai và xóa phiên khi rút lui.
+- TC15 kiểm phiên mất toàn bộ 15 lượt, lỗi rồi thử lại, hai đẳng thức đối soát và mẫu số 0. TC16 kiểm đủ 6 và 9 nhóm, biểu đồ ghi ms và %, UI không hiển thị đáp án.

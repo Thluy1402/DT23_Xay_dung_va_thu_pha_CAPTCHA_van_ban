@@ -62,3 +62,7 @@ Kiểm tra Git thực tế với 30 đường dẫn cần loại trừ và 9 t�
 21/12/2026 · GIT01 · Đã đối chiếu tài khoản và định dạng noreply của GitHub. Kiểm tra danh tính tác giả và người tạo commit có hiệu lực ở phạm vi local, cấu hình global không đổi. Chưa stage, commit hoặc push.
 
 21/12/2026 · GIT02 · Kiểm tra trước commit trên nền ea254e6. main đồng bộ origin/main, dùng danh tính local noreply. Rà soát 89 tệp chia sẻ, 30 đường dẫn loại trừ, 72 liên kết và 21 mã nhiệm vụ. Lab PRESENT, scaffold 0 lỗi, pip check không phát hiện xung đột. Pytest thu 16 ca, bỏ qua 16 ca. Kết quả phát hành và nghiệm thu được xác nhận riêng sau commit.
+
+21/12/2026 · L01 · Rà soát kỹ thuật tại cee2f3f trên nhánh feature/luy-generator. Khung cũ thiếu kiểu và quy tắc trường. Đã bổ sung đặc tả, đối chiếu 18 chữ ký và chủ tệp, 21 mã việc và TC01–16. Kiểm cú pháp 35 tệp, import 26 module src, 4 JSON, 82 liên kết nội bộ kể cả tài liệu cục bộ. main in trạng thái, Lab PRESENT, scaffold 89 tệp 0 lỗi, pip check sạch. Pytest bỏ qua 16 ca. Lũy điều phối review, chờ bốn xác nhận trong PR.
+
+21/12/2026 · L01 · Lũy duyệt thiết kế. Làm rõ mã bản dữ liệu, nguồn common chính thức và thời gian đo từng ảnh. Chờ nhóm xác nhận header, khóa, hai phạm vi và ms trong PR.

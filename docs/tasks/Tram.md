@@ -72,6 +72,8 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 10. Giao tiếp
 
+Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. A01 ghi CPU, batch_size 16 và num_workers 0. A02 đối chiếu sample_id và shape cả lô cuối trên smoke. A03 kiểm TC11 trước khi học. A04 giao Quân CSV cùng mã checkpoint và run_id. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
+
 Đọc [header và khóa](../DATA_CONTRACT.md), [thứ tự tích hợp](../management/INTEGRATION_PLAN.md) và [giao thức khảo sát](../SURVEY_PROTOCOL.md). Dùng một manifest.csv có split, cùng 15 ID test khóa trước đo. Đơn vị ms, không trộn hai bảng Full và Common. Lưu bản gốc riêng theo run_id. Gửi Lũy phiên bản, lệnh, tệp đầu ra và số lượt lỗi.
 
 ## 11. Trình tự

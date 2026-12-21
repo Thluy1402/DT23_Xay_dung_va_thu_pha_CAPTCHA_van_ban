@@ -15,3 +15,5 @@
 21/12/2026 · GIT01 · Cấu hình danh tính Git riêng cho bản làm việc của nhóm trưởng. Thành viên dùng danh tính riêng khi clone.
 
 21/12/2026 · GIT02 · Chuẩn bị bản bộ khung dùng chung từ lịch sử main hiện có. Các module chuyên môn vẫn chưa triển khai.
+
+21/12/2026 · L01 · GIT02 đã được nghiệm thu. Đặc tả 1.0.0, ma trận API, kế hoạch kiểm thử và bàn giao smoke đã được Lũy duyệt về thiết kế, chờ nhóm review. Chưa triển khai nghiệp vụ.

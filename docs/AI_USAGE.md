@@ -11,5 +11,6 @@ Lũy cung cấp yêu cầu, thông tin dự án và thông số thiết kế. Nh
 | ENV01 · 21/12/2026 | Thiết lập môi trường Python, xác minh và cài Tesseract cho người dùng hiện tại, kiểm tra phụ thuộc và cập nhật hướng dẫn cài đặt. Không thực nghiệm CAPTCHA. |
 | GIT01 · 21/12/2026 | Hỗ trợ kết nối lịch sử Git cục bộ, rà soát danh mục chia sẻ, quy tắc loại trừ và kiểm tra trước commit. Chưa tạo commit hoặc push. |
 | GIT02 · 21/12/2026 | Hỗ trợ kiểm tra và đưa bộ khung lên GitHub theo phạm vi nhóm trưởng phê duyệt. Danh tính Git của người bàn giao không đại diện cho tác giả từng tệp. |
+| L01 · 21/12/2026 | Codex soạn đặc tả, kiểu, hằng số, chữ ký khung, hướng dẫn và kiểm tra tính nhất quán theo yêu cầu của Lũy. Lũy đã duyệt thiết kế và giao Codex kiểm tra, chuẩn bị commit, push nhánh tính năng và mở PR. Chờ nhóm review. |
 
 Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Chưa có triển khai chuyên môn hoặc kết quả thực nghiệm. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.

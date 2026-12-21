@@ -68,6 +68,8 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 10. Giao tiếp
 
+Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. T01 ghi phiên bản engine và eng. T02 nhận ảnh Pillow đã nạp, kiểm TC07–08 ở bước nạp. T03 tách lỗi engine khỏi chuỗi rỗng, trả một CSV theo run_id, gửi Quân số dòng test mỗi mức và checksum đầu vào. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
+
 Đọc [header và khóa](../DATA_CONTRACT.md), [thứ tự tích hợp](../management/INTEGRATION_PLAN.md) và [giao thức khảo sát](../SURVEY_PROTOCOL.md). Dùng một manifest.csv có split, cùng 15 ID test khóa trước đo. Đơn vị ms, không trộn hai bảng Full và Common. Lưu bản gốc riêng theo run_id. Gửi Lũy phiên bản, lệnh, tệp đầu ra và số lượt lỗi.
 
 ## 11. Trình tự
