@@ -16,7 +16,7 @@ Python 3.11, Git, GitHub, IDE, Markdown, pytest, streamlit pandas matplotlib.
 
 ## 4. Chuẩn bị
 
-Sau khi nhóm trưởng thông báo develop sẵn sàng, xem [cách clone](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
+Trong TEAM01, xem [cách clone và kiểm tra đúng bản PR trước merge](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
 
     $ocr = Join-Path $env:LOCALAPPDATA 'Programs\Tesseract-OCR'
     $env:Path = "$ocr;$env:Path"
@@ -82,6 +82,17 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 |Q05|Kết quả và slide từng người|Slide và video|
 
 ## 10. Giao tiếp
+
+### TEAM01 · Quân tự kiểm tra [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+- [ ] Ghi SHA đã đọc, đối chiếu header, khóa, Full và Common, thời gian ms. Common chính thức chỉ dùng test của bản cuối đã khóa. Không ghép khác profile, phiên bản hoặc checksum.
+- [ ] Kiểm TC12–14 về đồng thuận, UUID4, chống gửi trùng sau tải lại và withdraw xóa phiên cùng bản sao.
+- [ ] Kiểm TC15–16 về thời gian từ hiển thị đến gửi, phiên mất hết lượt, blank trong mẫu số, 6 nhóm Full và 9 nhóm Common.
+- [ ] Ghi kết luận bằng tài khoản của mình, nêu điểm còn vướng. Gửi Lũy kết quả kiểm tra máy đã lọc thông tin riêng.
+
+Khi Lũy giao việc sau TEAM01, Q01 giao sơ đồ đồng ý, từ chối, rút lui và kết thúc cho cùng 15 ảnh. Chưa mời người tham gia.
+
+### Giao diện v1
 
 Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. Q01 vẽ luồng đồng thuận và rút lui. Q02 đối chiếu khóa trên đĩa sau rerun, thử phiên thiếu hết lượt trên smoke. Q03 chỉ nhận common chính thức. Q04 kiểm 6 nhóm full và 9 nhóm common với Trung. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
 
@@ -154,7 +165,7 @@ Vì sao 150 lượt không phải 150 người? Xử lý nhóm trống ra sao?
 
 ## 21. Git và PR
 
-Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Khi đã có develop, chạy git switch develop, git pull --ff-only rồi git switch -c feature/quan-survey-evaluation lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/quan-survey-evaluation. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
+Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Sau khi PR #1 đã merge và Lũy thông báo, chạy git switch develop, git pull --ff-only rồi git switch -c feature/quan-survey-evaluation lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/quan-survey-evaluation. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
 
 ## 22. Thời hạn
 
@@ -166,7 +177,7 @@ Q01 cần INIT01,L01, Q02 cần Q01,L02, Q03 cần Q02,L03, Q04 cần Q03,T03,A0
 
 ## 24. Lỗi thường gặp
 
-Gửi trùng khi rerun thì khóa trial_id trong session_state. Nếu n bằng 0, hiển thị CHƯA ĐO.
+Khi rerun, kiểm trial_id và bộ (session_id, participant_id, sample_id) trên đĩa kể cả khi trial_id thay đổi. session_state riêng lẻ không đủ. Nếu n bằng 0, hiển thị CHƯA ĐO.
 
 ## 25. Yêu cầu hỗ trợ
 

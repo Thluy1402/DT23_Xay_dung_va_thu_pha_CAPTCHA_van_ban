@@ -29,3 +29,23 @@ INIT01–INIT04, ENV01 trên máy Lũy và GIT01 đã được chấp thuận. 1
 |Q05|Quân|Chưa bắt đầu|P1|Ngày 18|Q04,L05,A05,T04|Kết quả và slide từng người|Ghép slide của nhóm, hoàn thiện kết luận và tập demo chung|docs/report/06_testing_results.md, docs/report/07_evaluation.md, docs/presentation/, docs/DEMO_SCRIPT.md|Slide và video|Số liệu có nguồn, video tối đa 5 phút|
 
 GIT02 dùng danh tính riêng của repository đã xác nhận, chỉ chia sẻ danh sách tệp đã rà soát.
+
+## TEAM01 · Lũy điều phối · PENDING_TEAM_ACTION
+
+[Quy trình trên từng máy](../GIT_WORKFLOW.md) · [Phân công](../ASSIGNMENT.md) · [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+|Thành viên|Username xác minh|Đã mời|Đã nhận lời|Quyền ghi|Môi trường|Review PR #1|Nhánh cá nhân|
+|---|---|---|---|---|---|---|---|
+|Trung|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|
+|Trâm|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|
+|Quân|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|PENDING|
+
+Bảng theo dõi 7 mục cho mỗi người, tổng cộng 21 mục. PENDING nghĩa là chưa đủ bằng chứng. Cột username chỉ ghi trạng thái xác minh. Giữ thông tin tài khoản và minh chứng riêng tư ngoài kho công khai. Không suy quyền ghi từ khả năng clone. L01 vẫn PENDING_TEAM_REVIEW.
+
+### Nghiệm thu TEAM01
+
+- [ ] Lũy đối chiếu tài khoản riêng, xác nhận trước khi mời, kiểm tra lời mời, chấp nhận và quyền thực tế.
+- [ ] Ba người tự chạy hướng dẫn, gửi SHA và kết quả từng máy đã lọc. Xử lý sai lệch trước khi xác nhận.
+- [ ] Bốn người ghi kết luận về header, khóa, Full/Common và ms tại PR. Lũy kiểm tra có review độc lập, lỗi chặn đã được xử lý, SHA mới nhất đã được xem lại và không xung đột.
+- [ ] Lũy quyết định merge riêng. Sau khi PR đã merge và có thông báo, ba người tự đồng bộ develop, tạo đúng nhánh và báo tên nhánh, SHA gốc. Không yêu cầu tạo nhánh trước merge.
+- [ ] Lũy nghiệm thu và giao việc riêng theo [kế hoạch](../PROJECT_PLAN.md). L02 cần L01, A01 và Q01 cần INIT01 cùng L01. T01 phụ thuộc INIT01, có thể kiểm tra engine khi chuẩn bị máy. TEAM01 chưa cấp phép triển khai các nhiệm vụ này.

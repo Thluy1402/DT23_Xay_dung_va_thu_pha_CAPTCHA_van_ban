@@ -16,7 +16,7 @@ Python 3.11, Git, GitHub, IDE, Markdown, pytest, torch numpy Pillow matplotlib.
 
 ## 4. Chuẩn bị
 
-Sau khi nhóm trưởng thông báo develop sẵn sàng, xem [cách clone](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
+Trong TEAM01, xem [cách clone và kiểm tra đúng bản PR trước merge](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
 
     $ocr = Join-Path $env:LOCALAPPDATA 'Programs\Tesseract-OCR'
     $env:Path = "$ocr;$env:Path"
@@ -71,6 +71,17 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 |A05|Log và CSV|Báo cáo, slide và biểu đồ CNN|
 
 ## 10. Giao tiếp
+
+### TEAM01 · Trâm tự kiểm tra [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+- [ ] Ghi SHA đã đọc, đối chiếu header, khóa, Full và Common, thời gian ms. Common chính thức chỉ dùng test của bản cuối đã khóa. Không ghép khác profile, phiên bản hoặc checksum.
+- [ ] Kiểm TC09–11, N×1×64×160 → N×5×32, chỉ số 0–31, chia theo nguồn và lô cuối.
+- [ ] Kiểm chọn checkpoint bằng validation, đo gồm chuyển tensor, loại thời gian nạp trọng số.
+- [ ] Ghi kết luận bằng tài khoản của mình, nêu điểm còn vướng. Gửi Lũy kết quả kiểm tra máy đã lọc thông tin riêng.
+
+Khi Lũy giao việc sau TEAM01, A01 giao sơ đồ tensor và kế hoạch CPU, batch 16, num_workers 0. Ghi cách đánh giá RAM khi có smoke.
+
+### Giao diện v1
 
 Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. A01 ghi CPU, batch_size 16 và num_workers 0. A02 đối chiếu sample_id và shape cả lô cuối trên smoke. A03 kiểm TC11 trước khi học. A04 giao Quân CSV cùng mã checkpoint và run_id. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
 
@@ -141,7 +152,7 @@ Vì sao cần validation? Giải thích N×5×32 và chọn checkpoint.
 
 ## 21. Git và PR
 
-Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Khi đã có develop, chạy git switch develop, git pull --ff-only rồi git switch -c feature/tram-cnn lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/tram-cnn. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
+Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Sau khi PR #1 đã merge và Lũy thông báo, chạy git switch develop, git pull --ff-only rồi git switch -c feature/tram-cnn lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/tram-cnn. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
 
 ## 22. Thời hạn
 

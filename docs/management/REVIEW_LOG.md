@@ -66,3 +66,5 @@ Kiểm tra Git thực tế với 30 đường dẫn cần loại trừ và 9 t�
 21/12/2026 · L01 · Rà soát kỹ thuật tại cee2f3f trên nhánh feature/luy-generator. Khung cũ thiếu kiểu và quy tắc trường. Đã bổ sung đặc tả, đối chiếu 18 chữ ký và chủ tệp, 21 mã việc và TC01–16. Kiểm cú pháp 35 tệp, import 26 module src, 4 JSON, 82 liên kết nội bộ kể cả tài liệu cục bộ. main in trạng thái, Lab PRESENT, scaffold 89 tệp 0 lỗi, pip check sạch. Pytest bỏ qua 16 ca. Lũy điều phối review, chờ bốn xác nhận trong PR.
 
 21/12/2026 · L01 · Lũy duyệt thiết kế. Làm rõ mã bản dữ liệu, nguồn common chính thức và thời gian đo từng ảnh. Chờ nhóm xác nhận header, khóa, hai phạm vi và ms trong PR.
+
+21/12/2026 · TEAM01 · GitHub báo PR #1 mở tại 7f2d2c6 vào develop, mergeable, chưa có review hoặc luồng review. Lũy điều phối. Đã sửa hướng dẫn thời điểm tạo nhánh và kiểm tra trùng trong sổ tay Quân. Chờ từng người kiểm tra trên máy riêng và tự review.

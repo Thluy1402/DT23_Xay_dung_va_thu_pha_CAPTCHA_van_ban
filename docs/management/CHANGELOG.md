@@ -17,3 +17,5 @@
 21/12/2026 · GIT02 · Chuẩn bị bản bộ khung dùng chung từ lịch sử main hiện có. Các module chuyên môn vẫn chưa triển khai.
 
 21/12/2026 · L01 · GIT02 đã được nghiệm thu. Đặc tả 1.0.0, ma trận API, kế hoạch kiểm thử và bàn giao smoke đã được Lũy duyệt về thiết kế, chờ nhóm review. Chưa triển khai nghiệp vụ.
+
+21/12/2026 · TEAM01 · Tách bước kiểm tra PR trước merge và tự tạo nhánh sau merge. Bổ sung hướng dẫn từng máy, bảng theo dõi và checklist cá nhân.
