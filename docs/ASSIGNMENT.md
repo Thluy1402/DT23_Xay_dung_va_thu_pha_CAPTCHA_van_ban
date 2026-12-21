@@ -2,10 +2,10 @@
 
 |Thành viên|Vai trò|Nhánh|Dự kiến|Hướng dẫn|
 |---|---|---|---|---|
-|Lũy|Nhóm trưởng, kiến trúc, generator và tích hợp|feature/luy-generator|25%|docs/tasks/Luy.md|
-|Trung|OCR Developer|feature/trung-ocr|25%|docs/tasks/Trung.md|
-|Trâm|AI Developer|feature/tram-cnn|25%|docs/tasks/Tram.md|
-|Quân|UI Developer & Research Analyst|feature/quan-survey-evaluation|25%|docs/tasks/Quan.md|
+|Lũy|Nhóm trưởng, kiến trúc, generator và tích hợp|feature/luy-generator|25%|[Sổ tay Lũy](tasks/Luy.md)|
+|Trung|OCR Developer|feature/trung-ocr|25%|[Sổ tay Trung](tasks/Trung.md)|
+|Trâm|AI Developer|feature/tram-cnn|25%|[Sổ tay Trâm](tasks/Tram.md)|
+|Quân|UI Developer & Research Analyst|feature/quan-survey-evaluation|25%|[Sổ tay Quân](tasks/Quan.md)|
 
 Mỗi người dự kiến 25%. Xác nhận tỷ lệ thật cuối kỳ. Chủ tệp là người được giao, tác giả thực tế ghi riêng.
 

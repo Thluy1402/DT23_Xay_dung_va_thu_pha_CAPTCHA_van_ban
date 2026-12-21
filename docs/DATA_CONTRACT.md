@@ -1,13 +1,13 @@
-# Hợp đồng dữ liệu v1 · INIT03
+# Hợp đồng dữ liệu v1 · 1.0.0 · L01
 
 Đây là baseline thiết kế của nhóm, chưa có đề gốc của giảng viên để đối chiếu. Chỉ áp dụng trong lab cục bộ với ảnh tự sinh. Chưa có dữ liệu đo.
 
 ## Cấu hình và nguồn
 
-- config/captcha.json quy định PNG rộng 160 cao 64, nhãn chuỗi đúng 5 ký tự thuộc ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (32 ký tự duy nhất). CNN nhận N×1×64×160, đầu ra dự kiến N×5×32. CPU mặc định, GPU tùy chọn, ghi thiết bị khi đo.
-- Đề xuất cho mỗi ảnh Low 1 đường và 20 điểm, Medium 3 và 80, High 5 và 160. Đếm thao tác vẽ trong khung, không suy số đường từ số pixel giao nhau. Giữ ảnh nền cùng nguồn để kiểm tra ảnh giải mã. Không suy trước thứ tự accuracy.
+- config/captcha.json quy định PNG rộng 160 cao 64, nhãn chuỗi đúng 5 ký tự thuộc ABCDEFGHJKLMNPQRSTUVWXYZ23456789 (32 ký tự duy nhất). CNN nhận N×1×64×160, đầu ra N×5×32. CPU mặc định, batch_size 16 và num_workers 0 trên Windows, GPU tùy chọn, ghi thiết bị khi đo.
+- Thông số cho mỗi ảnh Low 1 đường và 20 điểm, Medium 3 và 80, High 5 và 160. Đếm thao tác vẽ trong khung, không suy số đường từ số pixel giao nhau. Giữ ảnh nền cùng nguồn để kiểm tra ảnh giải mã. Không suy trước thứ tự accuracy.
 - Mục tiêu 5.000 nguồn × 3 biến thể = 15.000 ảnh. Seed 42. Sắp source_id rồi xáo bằng bộ sinh ngẫu nhiên riêng có seed, ghi thuật toán và phiên bản. Chia nguồn trước biến đổi, mỗi nguồn chỉ một split và có đủ ba mức. Mỗi mức train 4.000, validation 500, test 500 (80/10/10). Kiểm tra cả ảnh trùng giữa các split. Chỉ train để học, validation để chọn, khóa cấu hình trước khi đo test, không dùng test để điều chỉnh.
-- ENV01 và L01 đánh giá RAM, CPU, thời gian, dung lượng. Đề xuất smoke test 50 nguồn × 3 (40/5/5 nguồn), kiểm luồng riêng, không báo như kết quả chính. Nếu thiếu tài nguyên, trình Lũy phương án 500 nguồn × 3 (400/50/50), ghi phiên bản và giới hạn mới trước khi chạy.
+- Đo tài nguyên thực tế tại L02. Smoke test 50 nguồn × 3 (40/5/5 nguồn), kiểm luồng riêng, không báo như kết quả chính. Nếu thiếu tài nguyên, trình Lũy phương án 500 nguồn × 3 (400/50/50), ghi phiên bản và giới hạn mới trước khi chạy.
 
 ## CSV UTF-8
 
@@ -23,13 +23,51 @@ Header theo thứ tự dưới đây, dấu phẩy, số thập phân dùng dấ
 - Mọi sample_id kết quả tham chiếu manifest, thuộc test và khớp level. Human còn phải thuộc common.csv. Đối chiếu phiên bản manifest, cấu hình, seed và run_id trong nhật ký mỗi lần đo. Không cộng gộp nhiều run tùy ý. Không đưa nhãn cho bộ nhận dạng hoặc giao diện.
 - Kiểm header, khóa không rỗng, miền giá trị, khóa ngoại và trùng trước khi ghép. Cách ly bản ghi vi phạm, ghi số lượng và lý do theo nhóm, dừng công bố cho tới khi đối soát. Không tự giữ dòng cuối. Đối chiếu danh sách dự kiến để phát hiện lượt vắng, kể cả khi không có dòng CSV.
 
+## Từ điển trường 1.0.0
+
+M = manifest, C = common, R = máy, H = người. Mọi cột bắt buộc xuất hiện. Chỉ các ô ghi rõ điều kiện mới được rỗng, dùng chuỗi rỗng thay cho NULL. Không tự ép kiểu hoặc chuyển chuỗi NA thành giá trị thiếu. Đơn vị duy nhất là ms ở duration_ms. Các ví dụ từng ô dưới đây là **dữ liệu giả lập minh họa cú pháp**, không ghép thành lượt đo.
+
+|Bảng|Trường|Kiểu và điều kiện kiểm tra|Ví dụ giả lập|
+|---|---|---|---|
+|M C R H|sample_id|Chuỗi bắt buộc, ghép source_id, dấu gạch dưới và level đúng hoa thường. C, R, H tra chính xác trong M.|S00001_Low|
+|M|source_id|Chuỗi S và 5 chữ số ASCII, số từ 1 tới số nguồn của profile. Mỗi cặp nguồn và mức duy nhất.|S00001|
+|M R H|level|Enum chuỗi bắt buộc Low, Medium, High, trùng hậu tố ID và mức trong M.|Low|
+|M|image_path|Chuỗi bắt buộc, đường dẫn duy nhất dùng /, tên sample_id.png. Cấm tuyệt đối, .. và liên kết thoát gốc. Mở kiểm PNG 160×64.|data/captchas/images/S00001_Low.png|
+|M|label|Chuỗi bắt buộc đúng 5 ký tự alphabet, khớp nguồn kể cả nhãn toàn số.|23456|
+|M|split|Enum chuỗi bắt buộc train, validation, test. Một giá trị mỗi nguồn.|validation|
+|R|run_id|Chuỗi bắt buộc khớp toàn bộ [A-Za-z0-9_-]{1,64}, cấp mới mỗi lần chạy, giữ nguyên trong một CSV.|demo_01|
+|R H|method|Enum chuỗi bắt buộc OCR, CNN theo tệp máy hoặc Human cho H.|Human|
+|R|prediction|Chuỗi sau strip và upper, có nội dung chỉ khi answered. Giữ cả ký tự ngoài alphabet và sai độ dài.|AB?|
+|R H|status|Enum chuỗi bắt buộc answered, blank hoặc technical_error theo quy tắc dưới.|blank|
+|R H|correct|Số nguyên 0 hoặc 1 bắt buộc khi answered hoặc blank, rỗng khi lỗi kỹ thuật. Kiểm lại điểm máy theo M và điểm người trong bộ nhớ.|0|
+|R H|duration_ms|Số thực hữu hạn không âm, bắt buộc khi answered hoặc blank, rỗng khi lỗi kỹ thuật.|12.5 ms (ô ghi 12.5)|
+|H|session_id|UUID4 bắt buộc, cấp khi đồng ý, liên kết đúng một participant_id.|beae8901-1185-4c3c-9463-df7bf3169872|
+|H|trial_id|UUID4 bắt buộc, duy nhất mỗi lượt, giữ nguyên khi gửi lại.|81a0b419-0057-4d6e-85cf-85fa1cb7ab41|
+|H|participant_id|UUID4 bắt buộc, ngẫu nhiên cho từng người, một phiên hoàn tất mỗi người.|5be91950-6033-4d22-972a-f9dfa9f63c51|
+
+UUID4 dùng dạng chuẩn chữ thường có gạch nối. Với bất kỳ trường sai, báo tệp, dòng, tên trường và lý do, không ghi giá trị riêng tư. Chặn phát hành M hoặc C sai. Từ chối ghi H sai hoặc gửi trùng. Khi đọc R hoặc H lỗi, cách ly để đối soát như trên. Không cộng bản ghi trùng vào lượt dự kiến.
+
+### Khóa phiên bản và chọn mẫu
+
+Profile mô tả quy mô. Mã phiên bản dataset định danh một bản phát hành bất biến, cấp mới khi đổi ảnh, cách chia hoặc common. Không ghép kết quả nếu khác profile, phiên bản dataset hoặc checksum dù sample_id trùng. Khảo sát chính thức chỉ dùng common lấy từ held-out test của bản cuối đã khóa và duyệt. Hai máy dùng đúng bản đó để so sánh.
+
+Ghi phiên bản hợp đồng 1.0.0, profile, mã bản dữ liệu và SHA-256 của hai CSV đầu vào trong biên bản từng run và đợt khảo sát. Dừng ghép nếu khác bản. Thay schema không tương thích cần duyệt và tăng phiên bản chính. Giữ nguyên header v1.
+
+|profile|root|Nguồn train / validation / test|Tổng ảnh|
+|---|---|---|---|
+|smoke|data/captchas/smoke/|40 / 5 / 5|150|
+|full|data/captchas/|4000 / 500 / 500|15.000|
+|fallback|data/captchas/fallback/|400 / 50 / 50|1.500|
+
+Mỗi root chứa manifest.csv, common.csv và images/. Chỉ full dùng đường dẫn chính mặc định. Không trộn các profile dù ID giống nhau. Fallback cần Lũy duyệt. Dùng Python 3.11 random.Random(42).shuffle trên nguồn đã sắp tăng rồi cắt liên tiếp theo bảng. Tạo Random(42) độc lập cho common, gọi sample trên các ID test đã sắp tăng từng mức, k=5 lần lượt Low, Medium, High, giữ thứ tự rút. Smoke dùng hết 15 ảnh test để kiểm giao tiếp, không khảo sát chính thức.
+
 ## Chấm điểm và thời gian
 
 Chỉ bỏ khoảng trắng hai đầu rồi chuyển hoa (strip và upper) cho mọi dự đoán và câu trả lời. Không sửa ký tự gần giống, không dùng nhãn để sửa. Câu trả lời người chỉ xử lý trong bộ nhớ.
 
 - status=answered cho chuỗi có nội dung, correct=1 khi khớp toàn chuỗi, còn lại 0 kể cả sai độ dài. status=blank cho chuỗi rỗng sau chuẩn hóa, correct=0. Cả hai đều thuộc mẫu số. prediction của máy có thể trống khi blank.
 - status=technical_error cho lỗi xử lý, để trống correct, duration_ms và prediction. Ghi lý do riêng không chứa dữ liệu cá nhân. Không coi thiếu trường bắt buộc hay không có bản ghi là blank. Ghi riêng số thiếu, số loại theo lý do và số rút lui tổng hợp.
-- duration_ms hữu hạn ≥ 0 cho lượt hợp lệ, đồng hồ đơn điệu, millisecond. Người từ khi ảnh hiển thị tới lúc gửi. Máy từ ảnh đã nạp, bắt đầu xử lý gồm tiền xử lý tới chuỗi dự đoán, không tính huấn luyện hoặc khởi tạo một lần. Hai khoảng thời gian đo hai hoạt động khác nhau.
+- duration_ms hữu hạn ≥ 0 cho lượt hợp lệ, đồng hồ đơn điệu, millisecond. Người từ khi ảnh hiển thị tới lúc gửi. OCR và CNN đo từng ảnh sau giải mã PNG, từ trước tiền xử lý (gồm chuyển tensor nếu có) đến khi có chuỗi dự đoán, loại thời gian huấn luyện, khởi tạo một lần, chấm điểm và ghi CSV. Hai khoảng thời gian đo hai hoạt động khác nhau.
 
 ## Hai phạm vi báo cáo
 
@@ -39,3 +77,5 @@ Chỉ bỏ khoảng trắng hai đầu rồi chuyển hoa (strip và upper) cho 
 Mỗi bảng nhóm theo method và level. Báo số dự kiến, số hợp lệ n, số đúng, sai, trống, thiếu, lỗi kỹ thuật, loại và lý do, số rút lui phù hợp phạm vi. Accuracy chính = 100 × tổng correct / n. Tỷ lệ lỗi kỹ thuật = 100 × số lượt lỗi kỹ thuật / số lượt dự kiến trong phạm vi (loại phiên rút lui, báo riêng). Báo trung bình và trung vị duration_ms trên n, kể cả lượt sai và trống. Mẫu số 0 ghi CHƯA ĐO. Nếu thêm character accuracy, định nghĩa riêng cách tính và mẫu số. Nêu rõ lượt lặp theo người và ảnh, không suy rộng mẫu nhỏ.
 
 Header tối thiểu cho cả hai bảng tổng hợp — method,level,expected,valid,correct,wrong,blank,missing,technical_errors,excluded,accuracy_pct,error_pct,mean_ms,median_ms. Khóa (method, level) trong từng bảng của lần báo cáo. wrong chỉ đếm answered sai, blank tính riêng. Ghi số rút lui tổng hợp và lý do loại trong biên bản, không nhân theo mức. Tránh đếm đôi lỗi thử lại bằng cách đối soát mỗi vị trí dự kiến với trạng thái cuối, ghi các lần thử lỗi riêng trong log.
+
+Đối soát theo vị trí dự kiến (máy theo mẫu, người theo phiên và mẫu). Một lượt hợp lệ thay thế lỗi thử trước, nếu chỉ có lỗi kỹ thuật thì tính một lỗi. Dòng sai bị cách ly chỉ tính excluded khi xác định được vị trí chưa có kết quả khác. Vị trí không có dòng là missing. Dòng lạ ngoài danh sách ghi riêng. Kiểm expected = valid + technical_errors + excluded + missing và valid = correct + wrong + blank trước khi công bố.
