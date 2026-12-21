@@ -69,7 +69,7 @@ Trong các lệnh bên dưới, thay python bằng `.\.venv\Scripts\python.exe -
 |evidence/README.md|Quy tắc minh chứng|
 |evidence/generator/.gitkeep|Giữ thư mục evidence/generator|
 |evidence/tests/.gitkeep|Giữ thư mục evidence/tests|
-|main.py|Hiển thị trạng thái INIT01|
+|main.py|Hiển thị trạng thái L02|
 |requirements.txt|Phiên bản Python trực tiếp và gián tiếp|
 |scripts/check_environment.py|Kiểm kê môi trường|
 |scripts/check_submission.py|Kiểm kê hồ sơ|
@@ -153,7 +153,7 @@ Sau TEAM01, chỉ bắt đầu L02 khi được phép. Chuẩn bị kế hoạch
 
 ## 13. Chạy module
 
-INIT01 chỉ chạy python main.py và kiểm tra import bằng python -c "import src.generator.dataset_builder". Sau khi bổ sung điểm vào, lệnh dự kiến là python -m src.generator.dataset_builder. Chưa có CLI chuyên môn.
+L02 chạy `python -m src.generator.dataset_builder` từ gốc theo [hướng dẫn tái tạo](../../data/README.md). Chỉ tạo smoke trong thư mục mới.
 
 ## 14. Kiểm thử
 
@@ -165,11 +165,11 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 
 |ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
 |---|---|---|---|---|---|---|---|---|---|---|
-|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC01/|
-|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC02/|
-|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC03/|
-|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|CHƯA ĐO|NOT RUN|evidence/tests/TC04/|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|CHƯA ĐO|NOT RUN|evidence/tests/TC05/|
+|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Smoke hợp lệ đạt, còn nhánh lỗi và khóa máy|PARTIAL|evidence/tests/TC05/|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu

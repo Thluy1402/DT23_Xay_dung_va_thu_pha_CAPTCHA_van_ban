@@ -68,3 +68,9 @@ Kiểm tra Git thực tế với 30 đường dẫn cần loại trừ và 9 t�
 21/12/2026 · L01 · Lũy duyệt thiết kế. Làm rõ mã bản dữ liệu, nguồn common chính thức và thời gian đo từng ảnh. Chờ nhóm xác nhận header, khóa, hai phạm vi và ms trong PR.
 
 21/12/2026 · TEAM01 · GitHub báo PR #1 mở tại 7f2d2c6 vào develop, mergeable, chưa có review hoặc luồng review. Lũy điều phối. Đã sửa hướng dẫn thời điểm tạo nhánh và kiểm tra trùng trong sổ tay Quân. Chờ từng người kiểm tra trên máy riêng và tự review.
+
+21/12/2026 · L02 · Đồng bộ fast-forward tới e57fcc9. Ban đầu 11 ca mới gặp NotImplementedError. Sau triển khai 11 đạt, 12 bỏ qua toàn dự án. Kiểm 150 PNG và tái tạo 153/153 tệp trùng byte. Đã sửa ký tự tiêu đề thiếu glyph trên bảng minh chứng. Chờ ba bên kiểm đọc và Lũy nghiệm thu.
+
+22/12/2026 · Review L02 · Codex kiểm tra theo yêu cầu Lũy. MEDIUM — lỗi ghi để lại smoke dở. LOW — kích thước và độ dài nhận số thực, trạng thái TC trong sổ tay cũ. Đã sửa và kiểm lại. Pytest từ 11 đạt lên 17 đạt, 12 bỏ qua. Clone tạm kèm thay đổi L02, dùng môi trường hiện có, 152 tệp dữ liệu trùng, metadata chỉ khác băm mã nguồn. Giữ nguyên bộ gốc. main.py vẫn in INIT01, chờ phê duyệt riêng.
+
+22/12/2026 · L02-R04 · Lũy duyệt sửa hiển thị main.py. Generator báo SMOKE_READY, common và tích hợp vẫn NOT_IMPLEMENTED. Hai bản sao minh chứng được duyệt để chia sẻ. Chờ từng thành viên xác nhận tương thích.

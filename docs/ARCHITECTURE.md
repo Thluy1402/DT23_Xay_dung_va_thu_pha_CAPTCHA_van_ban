@@ -1,6 +1,6 @@
 # Kiến trúc L01 · hợp đồng 1.0.0
 
-Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. Mọi API dưới đây còn ném NotImplementedError và không chạy nghiệp vụ khi import.
+Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. L02 triển khai ba API generator cho smoke. Các API còn lại ném NotImplementedError. Không chạy nghiệp vụ khi import.
 
 ```mermaid
 flowchart LR
