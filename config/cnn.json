@@ -1,0 +1,13 @@
+{
+  "status": "NOT_IMPLEMENTED",
+  "levels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "device": "cpu",
+  "height": 64,
+  "width": 160,
+  "channels": 1,
+  "seed": 42
+}

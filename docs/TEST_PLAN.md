@@ -1,0 +1,48 @@
+# Kế hoạch kiểm thử
+
+Unit kiểm tra riêng từng hàm. Integration kiểm tra giao tiếp. Arrange chuẩn bị, Act thực thi, Assert đối chiếu. Lưu lệnh, phiên bản và log theo ID.
+
+|ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
+|---|---|---|---|---|---|---|---|---|---|---|
+|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC01/|
+|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC02/|
+|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC03/|
+|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|CHƯA ĐO|NOT RUN|evidence/tests/TC04/|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|CHƯA ĐO|NOT RUN|evidence/tests/TC05/|
+|TC06|OCR mẫu đã biết|Trung|Integration|Tesseract và ảnh lab|ảnh test có nhãn|đo rồi đối chiếu|So độc lập với nhãn, kiểm đúng cả chuỗi rỗng và lỗi theo C|CHƯA ĐO|NOT RUN|evidence/tests/TC06/|
+|TC07|OCR thiếu ảnh|Trung|Unit|Tesseract và ảnh lab|đường dẫn không tồn tại|nạp ảnh|báo FileNotFoundError|CHƯA ĐO|NOT RUN|evidence/tests/TC07/|
+|TC08|OCR ảnh lỗi|Trung|Unit|Tesseract và ảnh lab|PNG hỏng|giải mã|báo lỗi định dạng, không ghi dự đoán|CHƯA ĐO|NOT RUN|evidence/tests/TC08/|
+|TC09|Kích thước CNN|Trâm|Unit|CNN và tập riêng|lô N ảnh|đọc tensor|shape N×1×64×160|CHƯA ĐO|NOT RUN|evidence/tests/TC09/|
+|TC10|Đầu ra CNN|Trâm|Unit|CNN và tập riêng|lô hợp lệ|chạy forward|shape N×5×32|CHƯA ĐO|NOT RUN|evidence/tests/TC10/|
+|TC11|Tách tập|Trâm|Integration|CNN và tập riêng|manifest.csv nhóm theo split|so từng cặp tập, source_id và dấu vết ảnh|không giao nguồn hoặc ảnh, đúng tỷ lệ theo mức, phát hiện mẫu cố ý đặt sai split|CHƯA ĐO|NOT RUN|evidence/tests/TC11/|
+|TC12|Trả lời đúng|Quân|Unit|Phiên lab có đồng ý|đáp án trùng|gửi một lần|đúng, chỉ một dòng|CHƯA ĐO|NOT RUN|evidence/tests/TC12/|
+|TC13|Sai hoặc rỗng|Quân|Unit|Phiên lab có đồng ý|chuỗi sai rồi chuỗi rỗng trên hai lượt|gửi từng lượt|cả hai sai, không bỏ lượt|CHƯA ĐO|NOT RUN|evidence/tests/TC13/|
+|TC14|Ẩn danh|Quân|Integration|Lab cách ly, chưa mời người|CSV khảo sát|kiểm trường và các nhánh D|đạt toàn bộ D|CHƯA ĐO|NOT RUN|evidence/tests/TC14/|
+|TC15|Thống kê|Quân|Unit|Bảng đã kiểm tay|nhóm lượt đã kiểm tay và nhóm trống|tính theo mức|đúng công thức C, nhóm rỗng CHƯA ĐO|CHƯA ĐO|NOT RUN|evidence/tests/TC15/|
+|TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
+
+## Điều kiện bắt buộc trong từng ca · NOT RUN
+
+Áp dụng [hợp đồng dữ liệu](DATA_CONTRACT.md). Mỗi nhánh dưới đây kế thừa ID, chủ nhiệm, trạng thái và nơi lưu minh chứng của ca cha. Ghi kết quả riêng từng nhánh khi thực hiện, chỉ đạt khi tất cả nhánh đạt.
+
+### A · TC01–03
+
+Kiểm PNG 160×64 mở được và nhãn dài 5 thuộc alphabet 32 ký tự duy nhất. Đối chiếu số thao tác vẽ thực tế trong khung với cấu hình Low 1/20, Medium 3/80, High 5/160 đường/điểm. So pixel giải mã với ảnh nền và giữa ba mức cho cùng nguồn. Ảnh phải thay đổi và khác nhau từng cặp. Lặp seed 42 cùng môi trường phải tái lập pixel và nhãn. Thử sao chép một cấu hình sang cả ba tên, kiểm tra phải phát hiện và từ chối. Không dùng độ chính xác để suy ra mức.
+
+### B · TC05 và TC11
+
+Kiểm sample_id duy nhất, source_id lặp cùng split là hợp lệ. Đối chiếu common.csv với test. Thử khóa rỗng, khóa ngoại lạ, sai mức, ảnh ngoài gốc và nguồn qua hai split, từng trường hợp phải được báo lỗi. Với TC05 kiểm khóa (run_id,method,sample_id) trên bảng máy theo schema, cho phép khác run hoặc method, từ chối trùng bộ ba. Kiểm lại khi tích hợp TC16.
+
+### C · TC06 và TC15
+
+Thử đúng, sai, sai độ dài, khoảng trắng, chữ thường và blank. Chỉ strip và upper, sai và blank vẫn thuộc mẫu số. Đối chiếu số lượt dự kiến với dòng thiếu, technical_error và dữ liệu bị loại. Báo riêng số lượng, lý do và tỷ lệ lỗi, không biến lỗi thành blank. TC15 kiểm nhóm chẵn, lẻ, rỗng, tính tay accuracy, trung bình, trung vị. Kiểm đồng hồ với khoảng chuẩn 1 giây phải ra 1000 ms, loại giá trị âm hoặc không hữu hạn.
+
+### D · TC14 và TC12
+
+TC14 kiểm từ chối không tạo dữ liệu, rút lui xóa phiên và bản sao, rà CSV, log và ảnh chụp không có PII. Thử ID thiếu, sample_id ngoài danh sách chung, level sai và duration_ms âm phải bị chặn. TC12 kiểm gửi hai lần khi tải lại kể cả trial_id mới, chỉ một lượt hợp lệ cho cùng phiên, người và mẫu. Cho phép người khác cùng mẫu và một người nhiều mẫu, cấm trùng trial_id.
+
+### E · TC16
+
+Kiểm riêng Full Test Evaluation trên toàn test và Common Human-Machine Evaluation trên đúng 15 ID đã khóa trước dự đoán, 5 mỗi mức. So tập ID từng phương pháp với danh sách, không nhân bản dòng máy. Đối soát ≥10 người hoàn tất, ≥150 lượt hợp lệ, giờ đo, mẫu số và lượt loại. Thử thiếu hoặc thừa một ID phải báo chênh lệch.
+
+Đối chứng máy dùng Low trước và High sau trên các cặp cùng source_id của test. Giữ nhãn, ảnh nền, kích thước, seed, thiết bị, phiên bản, cấu hình xử lý và mô hình cố định, chỉ thay cấu hình nhiễu. Báo cả Medium. Trên tập chung so mô tả theo mức cho cả ba phương pháp, không gọi là ghép cặp theo nguồn nếu khác nguồn. Báo chênh lệch điểm phần trăm và ms, không giả định High kém hơn.

@@ -1,0 +1,9 @@
+{
+  "status": "NOT_IMPLEMENTED",
+  "levels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "engine": "tesseract"
+}

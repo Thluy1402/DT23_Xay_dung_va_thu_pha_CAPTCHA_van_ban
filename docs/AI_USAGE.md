@@ -1,0 +1,15 @@
+# Khai báo sử dụng AI trong đồ án
+
+Lũy cung cấp yêu cầu, thông tin dự án và thông số thiết kế. Nhóm sử dụng Codex trong các công việc sau.
+
+| Giai đoạn | Phần do công cụ hỗ trợ |
+|---|---|
+| INIT01 · 20/12/2026 | Tạo khung Python, cấu hình, tài liệu, công cụ kiểm tra và khai báo kiểm thử chưa triển khai |
+| INIT02 · 20/12/2026 | Đọc và kiểm toán khung, báo cáo 15 vấn đề |
+| INIT03 · 21/12/2026 | Sửa đặc tả, kế hoạch, cấu hình, chính sách dữ liệu và hai script kiểm tra |
+| INIT04 · 21/12/2026 | Biên tập tài liệu chia sẻ, cập nhật quy tắc loại trừ và kiểm kê hồ sơ, kiểm tra tính nhất quán |
+| ENV01 · 21/12/2026 | Thiết lập môi trường Python, xác minh và cài Tesseract cho người dùng hiện tại, kiểm tra phụ thuộc và cập nhật hướng dẫn cài đặt. Không thực nghiệm CAPTCHA. |
+| GIT01 · 21/12/2026 | Hỗ trợ kết nối lịch sử Git cục bộ, rà soát danh mục chia sẻ, quy tắc loại trừ và kiểm tra trước commit. Chưa tạo commit hoặc push. |
+| GIT02 · 21/12/2026 | Hỗ trợ kiểm tra và đưa bộ khung lên GitHub theo phạm vi nhóm trưởng phê duyệt. Danh tính Git của người bàn giao không đại diện cho tác giả từng tệp. |
+
+Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Chưa có triển khai chuyên môn hoặc kết quả thực nghiệm. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.

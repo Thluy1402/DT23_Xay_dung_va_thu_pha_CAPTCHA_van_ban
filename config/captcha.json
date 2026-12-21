@@ -1,0 +1,34 @@
+{
+  "status": "NOT_IMPLEMENTED",
+  "levels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "length": 5,
+  "alphabet": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+  "width": 160,
+  "height": 64,
+  "format": "PNG",
+  "seed": 42,
+  "per_level": 5000,
+  "split": {
+    "train": 0.8,
+    "validation": 0.1,
+    "test": 0.1
+  },
+  "noise": {
+    "Low": {
+      "lines": 1,
+      "dots": 20
+    },
+    "Medium": {
+      "lines": 3,
+      "dots": 80
+    },
+    "High": {
+      "lines": 5,
+      "dots": 160
+    }
+  }
+}

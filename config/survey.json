@@ -1,0 +1,12 @@
+{
+  "status": "NOT_IMPLEMENTED",
+  "levels": [
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "min_participants": 10,
+  "per_level": 5,
+  "selection_seed": 42,
+  "common_count": 15
+}

@@ -1,0 +1,17 @@
+# Lịch sử thay đổi
+
+20/12/2026 · INIT01 · Tạo khung Python, tài liệu phân công, phân định trách nhiệm nhóm trưởng, schema đề xuất và kế hoạch TC01–16. Chưa phát hành.
+
+20/12/2026 · INIT02 · Audit chỉ đọc, ghi hồi cứu ngày 21/12. Không thay đổi khung trong INIT02.
+
+21/12/2026 · INIT03 · Tách Full/Common, khóa theo bảng, baseline và nhánh test, kế hoạch 19+2, chính sách dữ liệu, Git và kiểm kê hai chế độ. AUD-007 DEFERRED_TO_ENV01. Chờ nghiệm thu.
+
+21/12/2026 · INIT04 · Bộ khung INIT03 được duyệt về kỹ thuật. Chuẩn hóa tài liệu GitHub và hướng dẫn nộp bài, tách các tệp cục bộ khỏi danh mục kiểm tra bản chia sẻ.
+
+21/12/2026 · ENV01 · Khóa phiên bản Windows x64, xác minh lại trên môi trường sạch và cập nhật hướng dẫn Tesseract theo người dùng. AUD-007 RESOLVED. Chờ nghiệm thu.
+
+21/12/2026 · GIT01 · Nối main cục bộ với lịch sử main hiện có tại ea254e6. Bổ sung quy tắc loại trừ môi trường, wheel, bộ cài OCR, cache và cấu hình PyPI. Chưa commit hoặc push bộ khung.
+
+21/12/2026 · GIT01 · Cấu hình danh tính Git riêng cho bản làm việc của nhóm trưởng. Thành viên dùng danh tính riêng khi clone.
+
+21/12/2026 · GIT02 · Chuẩn bị bản bộ khung dùng chung từ lịch sử main hiện có. Các module chuyên môn vẫn chưa triển khai.
