@@ -4,11 +4,11 @@ Unit kiểm tra riêng từng hàm. Integration kiểm tra giao tiếp. Arrange 
 
 |ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
 |---|---|---|---|---|---|---|---|---|---|---|
-|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC01/|
-|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC02/|
-|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC03/|
-|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|CHƯA ĐO|NOT RUN|evidence/tests/TC04/|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|CHƯA ĐO|NOT RUN|evidence/tests/TC05/|
+|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Smoke hợp lệ đạt, còn nhánh lỗi và khóa máy|PARTIAL|evidence/tests/TC05/|
 |TC06|OCR mẫu đã biết|Trung|Integration|Tesseract và ảnh lab|ảnh test có nhãn|đo rồi đối chiếu|So độc lập với nhãn, kiểm đúng cả chuỗi rỗng và lỗi theo C|CHƯA ĐO|NOT RUN|evidence/tests/TC06/|
 |TC07|OCR thiếu ảnh|Trung|Unit|Tesseract và ảnh lab|đường dẫn không tồn tại|nạp ảnh|báo FileNotFoundError|CHƯA ĐO|NOT RUN|evidence/tests/TC07/|
 |TC08|OCR ảnh lỗi|Trung|Unit|Tesseract và ảnh lab|PNG hỏng|giải mã|báo lỗi định dạng, không ghi dự đoán|CHƯA ĐO|NOT RUN|evidence/tests/TC08/|
@@ -21,7 +21,7 @@ Unit kiểm tra riêng từng hàm. Integration kiểm tra giao tiếp. Arrange 
 |TC15|Thống kê|Quân|Unit|Bảng đã kiểm tay|nhóm lượt đã kiểm tay và nhóm trống|tính theo mức|đúng công thức C, nhóm rỗng CHƯA ĐO|CHƯA ĐO|NOT RUN|evidence/tests/TC15/|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
-## Điều kiện bắt buộc trong từng ca · NOT RUN
+## Điều kiện bắt buộc trong từng ca
 
 Áp dụng [hợp đồng dữ liệu](DATA_CONTRACT.md). Mỗi nhánh dưới đây kế thừa ID, chủ nhiệm, trạng thái và nơi lưu minh chứng của ca cha. Ghi kết quả riêng từng nhánh khi thực hiện, chỉ đạt khi tất cả nhánh đạt.
 
@@ -49,9 +49,14 @@ Kiểm riêng Full Test Evaluation trên toàn test và Common Human-Machine Eva
 
 ### F · Kiểm giao diện 1.0.0 khi triển khai
 
-Đối chiếu từng hàm với [ma trận API](ARCHITECTURE.md). Các nhánh sau vẫn NOT RUN.
+Đối chiếu từng hàm với [ma trận API](ARCHITECTURE.md). L02 đã kiểm nhánh smoke hợp lệ của TC05, các nhánh còn lại chờ triển khai. TC05 tổng thể chưa đạt.
 
 - TC05 kiểm đủ 150 ảnh smoke, 40/5/5 nguồn, 15 ID test. Từ chối tráo checksum giữa profile, sai định dạng ID và trùng cặp nguồn/mức.
 - TC06–08 phân biệt lỗi trước đo với lỗi engine sau nạp. TC09–11 kiểm lô cuối N=1, chỉ số 0–31, checkpoint không tương thích và không truy cập test khi học.
 - TC12–14 thử gửi lại sau khởi động lại, kiểm từ chối UUID sai và xóa phiên khi rút lui.
 - TC15 kiểm phiên mất toàn bộ 15 lượt, lỗi rồi thử lại, hai đẳng thức đối soát và mẫu số 0. TC16 kiểm đủ 6 và 9 nhóm, biểu đồ ghi ms và %, UI không hiển thị đáp án.
+
+
+### Review L02
+
+TC01–03 kiểm thao tác vẽ thật và pixel. TC04 kiểm kiểu, biên và cấu hình. Các ca tích hợp test_smoke_guard, test_tc05_smoke, test_smoke_interrupted_write và test_smoke_reproducible dùng thư mục tạm. TC05 tổng thể vẫn PARTIAL. Bản nhật ký đã duyệt tại evidence/tests/approved/L02-review.txt.

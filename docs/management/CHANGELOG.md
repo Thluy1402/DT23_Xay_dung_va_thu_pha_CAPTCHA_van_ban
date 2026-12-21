@@ -19,3 +19,9 @@
 21/12/2026 · L01 · GIT02 đã được nghiệm thu. Đặc tả 1.0.0, ma trận API, kế hoạch kiểm thử và bàn giao smoke đã được Lũy duyệt về thiết kế, chờ nhóm review. Chưa triển khai nghiệp vụ.
 
 21/12/2026 · TEAM01 · Tách bước kiểm tra PR trước merge và tự tạo nhánh sau merge. Bổ sung hướng dẫn từng máy, bảng theo dõi và checklist cá nhân.
+
+21/12/2026 · L02 · Generator Pillow, ba mức nhiễu, builder giới hạn smoke, metadata SHA-256 và kiểm thử trong thư mục tạm. Chưa tạo full hoặc fallback.
+
+22/12/2026 · L02 · Chỉ công bố smoke sau khi ghi xong, kiểm kiểu số nguyên, bổ sung hồi quy và hướng dẫn checksum.
+
+22/12/2026 · L02 · main.py hiển thị SMOKE_READY và lệnh sinh dữ liệu. Bổ sung ảnh đối chiếu và log kiểm thử đã duyệt trong evidence.

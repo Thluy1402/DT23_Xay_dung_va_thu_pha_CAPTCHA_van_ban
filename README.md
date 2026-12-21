@@ -2,7 +2,7 @@
 
 **An toàn Thông tin · 31221010** · [Repository GitHub](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban)
 
-> Bộ khung chạy được với Python 3.11. Các chức năng sinh ảnh, nhận dạng, khảo sát và thống kê đang ở giai đoạn thiết kế. Chưa có kết quả thực nghiệm.
+> Bộ khung chạy được với Python 3.11. Đã có generator cho bộ thử smoke. Nhận dạng, khảo sát và thống kê đang ở giai đoạn thiết kế. Chưa có kết quả thực nghiệm.
 
 [Chạy bộ khung](#run) · [Kiểm thử](#tests) · [Phân công](#team) · [Tài liệu](#docs)
 
@@ -157,7 +157,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
             .gitkeep – [Quân] Giữ thư mục evidence/screenshots
         tests/
             .gitkeep – [Lũy] Giữ thư mục evidence/tests
-    main.py – [Lũy] Hiển thị trạng thái INIT01
+    main.py – [Lũy] Hiển thị trạng thái L02
     models/
         .gitkeep – [Trâm] Giữ thư mục models
     requirements.txt – [Lũy] Phiên bản Python trực tiếp và gián tiếp
@@ -316,7 +316,7 @@ Lịch tính theo ngày tương đối. Xem [kế hoạch ba tuần](docs/PROJEC
 
 ## Trạng thái dự án
 
-Bộ khung đã được duyệt về kỹ thuật. Chưa triển khai các module chuyên môn, tạo dataset, huấn luyện hay thu thập khảo sát. Cả 16 ca chuyên môn đang ở trạng thái NOT RUN. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
+Bộ khung đã được duyệt về kỹ thuật. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị trạng thái L02 và lệnh sinh smoke. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). Sau review L02 có 17 ca pytest đạt và 12 bỏ qua, gồm phần còn lại của TC05. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
 
 <a id="docs"></a>
 
