@@ -1,9 +1,15 @@
 {
-  "status": "NOT_IMPLEMENTED",
+  "status": "READY",
   "levels": [
     "Low",
     "Medium",
     "High"
   ],
-  "engine": "tesseract"
+  "engine": "tesseract",
+  "tesseract_version": "5.5.3.20260724",
+  "tesseract_cmd": "C:\\Program Files\\Tesseract-OCR\\tesseract.EXE",
+  "lang": "eng",
+  "psm": 7,
+  "oem": 3,
+  "char_whitelist": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 }
