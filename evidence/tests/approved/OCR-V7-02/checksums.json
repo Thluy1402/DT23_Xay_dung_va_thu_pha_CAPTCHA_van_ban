@@ -1,0 +1,11 @@
+{
+  "algorithm": "SHA-256",
+  "before": {
+    "results_v3.csv": "43c927d71ef284e6634759e9f248140ace68353aaa262b5a25b718a49a522667",
+    "results_v3.metadata.json": "9809dd9e0444b9828400cc0b3ae7ddd63a43b6b9c13f8ed74950b63627024ccf"
+  },
+  "after": {
+    "results_v3.csv": "43c927d71ef284e6634759e9f248140ace68353aaa262b5a25b718a49a522667",
+    "results_v3.metadata.json": "9809dd9e0444b9828400cc0b3ae7ddd63a43b6b9c13f8ed74950b63627024ccf"
+  }
+}

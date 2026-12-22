@@ -740,3 +740,143 @@ def test_tc06():
         with common_path.open("r", encoding="utf-8", newline="") as f:
             common_ids = {r["sample_id"] for r in csv.DictReader(f)}
         assert common_ids.issubset(seen_ids), "Thiếu mẫu Common Set trong results.csv"
+
+
+@pytest.fixture
+def v702_plan(tmp_path):
+    if os.name != "nt":
+        pytest.skip("Windows handle lifecycle")
+    plan = []
+    for name, body in [
+        ("error.log", b"fixture"),
+        ("output.csv", b"header\n"),
+        ("output.metadata.json", b'{"publication_status":"COMPLETE"}'),
+    ]:
+        src = tmp_path / (name + ".tmp")
+        src.write_bytes(body)
+        plan.append((src, tmp_path / name))
+    return plan
+
+
+def test_v702_success_real_handles(v702_plan):
+    evaluator._publish_bundle_windows(v702_plan)
+    for src, target in v702_plan:
+        assert target.read_bytes() == src.read_bytes()
+    with pytest.raises(FileExistsError):
+        evaluator._publish_bundle_windows(v702_plan)
+    assert all(dst.read_bytes() == src.read_bytes() for src, dst in v702_plan)
+
+
+@pytest.mark.parametrize("failure", [1, 2, 3])
+def test_v702_close_failure_is_reported(v702_plan, failure, monkeypatch):
+    import ctypes
+
+    close = evaluator._kernel32.CloseHandle
+    calls = []
+
+    def fail_once(handle):
+        calls.append(handle)
+        # Release the real test resource, then inject a false API result.
+        assert close(handle)
+        if len(calls) == failure:
+            ctypes.set_last_error(6)
+            return 0
+        return 1
+
+    monkeypatch.setattr(evaluator._kernel32, "CloseHandle", fail_once)
+    with pytest.raises(OSError) as caught:
+        evaluator._publish_bundle_windows(v702_plan)
+    assert caught.value.winerror == 6
+    assert len(calls) == len(set(calls)) == 3
+    if failure < 3:
+        assert not v702_plan[-1][1].exists()
+
+
+@pytest.mark.parametrize("secondary", [OSError, KeyboardInterrupt])
+def test_v702_double_failure_preserves_primary(v702_plan, secondary, monkeypatch):
+    set_flag = evaluator._set_delete_disposition
+    close = evaluator._close_win_handle
+    opened, closed = [], []
+    primary = OSError("disarm failed")
+
+    def inject(handle, delete):
+        if delete and handle not in opened:
+            opened.append(handle)
+        elif not delete and handle == opened[1]:
+            raise primary
+        elif delete and handle == opened[0]:
+            raise secondary("rearm failed")
+        set_flag(handle, delete)
+
+    def track(handle):
+        close(handle)
+        closed.append(handle)
+        if len(closed) == 1:
+            raise OSError("close failed")
+
+    monkeypatch.setattr(evaluator, "_set_delete_disposition", inject)
+    monkeypatch.setattr(evaluator, "_close_win_handle", track)
+    try:
+        with pytest.raises((OSError, KeyboardInterrupt)) as caught:
+            evaluator._publish_bundle_windows(v702_plan)
+        assert caught.value is primary
+        notes = "\n".join(primary.__notes__)
+        assert "rearm failed" in notes and "close failed" in notes
+        assert len(closed) == 3 and set(closed) == set(opened)
+        assert not v702_plan[-1][1].exists()
+    finally:
+        for handle in set(opened) - set(closed):
+            close(handle)
+
+
+def test_v702_arm_failure_removes_empty_file(v702_plan, monkeypatch):
+    set_flag = evaluator._set_delete_disposition
+    calls = 0
+
+    def fail_first(handle, delete):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise OSError("arm failed")
+        set_flag(handle, delete)
+
+    monkeypatch.setattr(evaluator, "_set_delete_disposition", fail_first)
+    with pytest.raises(OSError, match="arm failed"):
+        evaluator._publish_bundle_windows(v702_plan)
+    assert not any(target.exists() for _, target in v702_plan)
+
+
+def test_v702_interrupt_closes_all_handles(v702_plan, monkeypatch):
+    def interrupt(handle, src):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(evaluator, "_write_and_flush_win_handle", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        evaluator._publish_bundle_windows(v702_plan)
+    assert not any(target.exists() for _, target in v702_plan)
+
+
+def test_v702_failed_close_with_rearm_failure_never_commits(v702_plan, monkeypatch):
+    flag = evaluator._set_delete_disposition
+    close = evaluator._close_win_handle
+    opened, closed = [], []
+
+    def inject(handle, delete):
+        if delete and not closed:
+            opened.append(handle)
+        if delete and closed and handle == opened[-1]:
+            raise OSError("cannot rearm metadata")
+        flag(handle, delete)
+
+    def fail_first(handle):
+        close(handle)
+        closed.append(handle)
+        if len(closed) == 1:
+            raise OSError("close log failed")
+
+    monkeypatch.setattr(evaluator, "_set_delete_disposition", inject)
+    monkeypatch.setattr(evaluator, "_close_win_handle", fail_first)
+    with pytest.raises(OSError, match="close log failed"):
+        evaluator._publish_bundle_windows(v702_plan)
+    assert len(set(closed)) == 3
+    assert not v702_plan[-1][1].exists()

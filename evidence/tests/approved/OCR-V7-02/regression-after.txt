@@ -1,0 +1,10 @@
+tests/test_ocr.py::test_v702_success_real_handles PASSED                 [ 11%]
+tests/test_ocr.py::test_v702_close_failure_is_reported[1] PASSED         [ 22%]
+tests/test_ocr.py::test_v702_close_failure_is_reported[2] PASSED         [ 33%]
+tests/test_ocr.py::test_v702_close_failure_is_reported[3] PASSED         [ 44%]
+tests/test_ocr.py::test_v702_double_failure_preserves_primary[OSError] PASSED [ 55%]
+tests/test_ocr.py::test_v702_double_failure_preserves_primary[KeyboardInterrupt] PASSED [ 66%]
+tests/test_ocr.py::test_v702_arm_failure_removes_empty_file PASSED       [ 77%]
+tests/test_ocr.py::test_v702_interrupt_closes_all_handles PASSED         [ 88%]
+tests/test_ocr.py::test_v702_failed_close_with_rearm_failure_never_commits PASSED [100%]
+====================== 9 passed, 18 deselected in 1.21s =======================

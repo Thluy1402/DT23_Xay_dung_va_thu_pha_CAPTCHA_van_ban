@@ -158,7 +158,8 @@ def _set_delete_disposition(handle: int, delete: bool) -> None:
 def _close_win_handle(handle: int) -> None:
     if os.name != "nt":
         raise NotImplementedError("Chỉ hỗ trợ Windows NTFS.")
-    _kernel32.CloseHandle(handle)
+    if not _kernel32.CloseHandle(handle):
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def _create_exclusive_win_file(target_path: Path) -> int:
@@ -221,7 +222,7 @@ def _publish_bundle_windows(plan: list[tuple[Path, Path]]) -> None:
     - Chỉ khi mọi file đã ghi và flush đủ mới tắt DeleteFile=False rồi đóng (metadata đóng cuối cùng).
     """
     opened: list[tuple[int, Path]] = []
-    disarmed: list[int] = []
+    close_attempts = 0
     try:
         for _, target_path in plan:
             handle = _create_exclusive_win_file(target_path)
@@ -231,21 +232,39 @@ def _publish_bundle_windows(plan: list[tuple[Path, Path]]) -> None:
         for (src_path, _), (handle, _) in zip(plan, opened):
             _write_and_flush_win_handle(handle, src_path)
 
-        for handle, _ in opened:
+        # The last handle is the commit record. Keep it delete-on-close
+        # until every preceding artifact has closed successfully.
+        for handle, _ in opened[:-1]:
             _set_delete_disposition(handle, delete=False)
-            disarmed.append(handle)
-    except BaseException:
-        for handle in reversed(disarmed):
+
+        for handle, target in opened:
+            if close_attempts == len(opened) - 1:
+                _set_delete_disposition(handle, delete=False)
+            # Never retry an ambiguous close: Windows may reuse the handle value.
+            close_attempts += 1
+            try:
+                _close_win_handle(handle)
+            except BaseException as error:
+                error.add_note(f"CloseHandle failed for {target.name}. Verify publication before reuse.")
+                raise
+    except BaseException as primary:
+        if close_attempts:
+            names = ", ".join(path.name for _, path in opened[:close_attempts])
+            primary.add_note(f"Already closed or unconfirmed targets (not retried): {names}")
+
+        # Keep the original exception, including interrupts. Only act on handles
+        # we still own. This also covers failure of the initial delete flag.
+        for handle, target in reversed(opened[close_attempts:]):
             try:
                 _set_delete_disposition(handle, delete=True)
-            except OSError:
-                pass
-        for handle, _ in reversed(opened):
-            _close_win_handle(handle)
+            except BaseException as recovery:
+                primary.add_note(f"Rollback may leave {target.name}: {recovery!r}")
+            finally:
+                try:
+                    _close_win_handle(handle)
+                except BaseException as closing:
+                    primary.add_note(f"CloseHandle unconfirmed for {target.name}: {closing!r}")
         raise
-    else:
-        for handle, _ in opened:
-            _close_win_handle(handle)
 
 
 def _publish_bundle_posix(plan: list[tuple[Path, Path]]) -> None:
