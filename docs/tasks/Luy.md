@@ -170,7 +170,7 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 |TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Đã kiểm dữ liệu smoke và full, còn khóa bảng máy|PARTIAL|evidence/tests/TC05/|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|L04A kiểm smoke, full và khóa máy tổng hợp theo B|PASS|evidence/tests/L04A/|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu
@@ -225,4 +225,8 @@ Khi gặp lỗi, gửi nhóm trưởng mã nhiệm vụ, nhánh, tệp liên qua
 
 ### Bàn giao L03-FINAL
 
-Kiểm PA1-v1 theo [bảng tham chiếu](../../data/README.md), so cả ba hash và lưu phiên bản cùng lần chạy. Xác nhận giao nhãn và pixel bằng 0, smoke còn nguyên, hai lần sinh khớp 15.003 tệp. Chặn sử dụng bản full cũ và không trộn kết quả. TC05 còn thiếu khóa bảng máy.
+Kiểm PA1-v1 theo [bảng tham chiếu](../../data/README.md), so cả ba hash và lưu phiên bản cùng lần chạy. Xác nhận giao nhãn và pixel bằng 0, smoke còn nguyên, hai lần sinh khớp 15.003 tệp. Chặn sử dụng bản full cũ và không trộn kết quả. L04A đã kiểm khóa bảng máy bằng fixture. Kiểm lại dữ liệu đo thật ở TC16.
+
+### L04A · Common
+
+Lũy kiểm src/common/contracts.py, src/common/utils.py, tests/test_common.py và test_tc05 trong tests/test_generator.py. Chạy quick pytest, đối chiếu baseline với metadata và xác nhận trường hợp trùng khóa, sai điểm, đường dẫn và trộn profile theo [kiến trúc](../ARCHITECTURE.md). Không dùng kết quả tổng hợp thử nghiệm thay số đo.

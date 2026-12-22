@@ -33,3 +33,9 @@
 22/12/2026 · L03-FINAL · Áp dụng PA1-v1, cập nhật validator, khóa, phục hồi, test và bàn giao. Đã chuyển riêng bốn thành phần full sau đối chiếu. Bảo toàn bản trước và smoke. Schema 1.0.0.
 
 22/12/2026 · L03-GIT · Bàn giao full PA1-v1 đã nghiệm thu và sáu minh chứng nhỏ đã kiểm tra. Dữ liệu và bản lịch sử chỉ lưu cục bộ.
+
+L04A · Triển khai kiểm dòng, bảng, đường dẫn PNG và định danh. Giữ schema 1.0.0 và PA1-v1. Thêm kiểm thử Common và thay placeholder TC05 bằng kiểm thử thực thi.
+
+L04A-REVIEW · Chặn bảng tham chiếu và báo cáo rỗng, bổ sung kiểm thử và tách trạng thái Common khỏi Integration trong main.py.
+
+L04A-GIT · Chốt Summary PA1, giữ schema 1.0.0 và chính sách dữ liệu PA1-v1. Bổ sung test tỷ lệ 2/3 và minh chứng Common đã duyệt.

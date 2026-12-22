@@ -8,7 +8,7 @@ Unit kiểm tra riêng từng hàm. Integration kiểm tra giao tiếp. Arrange 
 |TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Đã kiểm dữ liệu smoke và full, còn khóa bảng máy|PARTIAL|evidence/tests/TC05/|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|L04A kiểm smoke, full và khóa máy tổng hợp theo B|PASS|evidence/tests/L04A/|
 |TC06|OCR mẫu đã biết|Trung|Integration|Tesseract và ảnh lab|ảnh test có nhãn|đo rồi đối chiếu|So độc lập với nhãn, kiểm đúng cả chuỗi rỗng và lỗi theo C|CHƯA ĐO|NOT RUN|evidence/tests/TC06/|
 |TC07|OCR thiếu ảnh|Trung|Unit|Tesseract và ảnh lab|đường dẫn không tồn tại|nạp ảnh|báo FileNotFoundError|CHƯA ĐO|NOT RUN|evidence/tests/TC07/|
 |TC08|OCR ảnh lỗi|Trung|Unit|Tesseract và ảnh lab|PNG hỏng|giải mã|báo lỗi định dạng, không ghi dự đoán|CHƯA ĐO|NOT RUN|evidence/tests/TC08/|
@@ -49,7 +49,7 @@ Kiểm riêng Full Test Evaluation trên toàn test và Common Human-Machine Eva
 
 ### F · Kiểm giao diện 1.0.0 khi triển khai
 
-Đối chiếu từng hàm với [ma trận API](ARCHITECTURE.md). L03 kiểm dữ liệu, path, header, nguồn, split, common, ảnh và metadata. Chưa kiểm khóa bảng máy. TC05 tổng thể chưa đạt.
+Đối chiếu từng hàm với [ma trận API](ARCHITECTURE.md). L03 kiểm dữ liệu, path, header, nguồn, split, common, ảnh và metadata. L04A bổ sung kiểm khóa bảng máy theo B.
 
 - TC05 kiểm đủ 150 ảnh smoke, 40/5/5 nguồn, 15 ID test. Từ chối tráo checksum giữa profile, sai định dạng ID và trùng cặp nguồn/mức.
 - TC06–08 phân biệt lỗi trước đo với lỗi engine sau nạp. TC09–11 kiểm lô cuối N=1, chỉ số 0–31, checkpoint không tương thích và không truy cập test khi học.
@@ -74,3 +74,19 @@ Chạy nhanh bằng python -m pytest -q. Để chạy cả test_full_roundtrip, 
 Chạy PowerShell từ gốc với `$env:DT23_FULL_TEST='1'` rồi `python -m pytest -v`. Unit test test_pa1_without_smoke so hai lần sinh nhãn với 5.050 nhãn phân biệt tính riêng. Integration test test_full_roundtrip kiểm sự tách biệt nhãn và pixel khi đã có smoke. Chạy thêm CLI full trong hai workspace chưa có smoke và so 15.002 tệp dữ liệu cùng 1 metadata từng byte. test_rehashed_swap phải từ chối ảnh tráo dù đã băm lại. test_double_failure phải giữ khóa có chủ và cảnh báo khi publish và rollback cùng lỗi. TC05 PARTIAL đến khi kiểm khóa bảng kết quả máy.
 
 Minh chứng riêng tại evidence/generator/L03-FINAL/ và evidence/tests/L03-FINAL-pytest.txt. Log L03 trước đó chỉ dùng cho lịch sử.
+
+### L04A · TC05 PASS
+
+Các trạng thái PARTIAL phía trên là lịch sử L02–L03. Đối chiếu mục B bằng test_tc05 và tests/test_common.py. Unit test kiểm dòng, chuẩn hóa, UUID4, thời gian, khóa, liên kết bảng và định danh. Integration test đọc CSV, kiểm PNG và chuyển hướng trong thư mục tạm. Kiểm smoke với nguồn tái tạo, kiểm full hiện có bằng validator L03 và đối chiếu khóa ngoại Common Set. Kiểm trùng bộ ba, nhận cùng ID ở run hoặc method khác. Không dùng fixture làm kết quả đo.
+
+Chạy `python -m pytest tests/test_common.py tests/test_generator.py tests/test_dataset.py -v`. Lưu log tại evidence/tests/L04A/. TC06–16 vẫn chưa được nghiệm thu. Khi tích hợp TC16, đối chiếu lại bảng máy thực tế với manifest và danh sách lượt dự kiến.
+
+### L04A-REVIEW · Hồi quy
+
+Từ chối manifest, Common Set và báo cáo tổng hợp rỗng. Khi đã có bảng tham chiếu hợp lệ, cho phép không có dòng kết quả để đối soát lượt thiếu. Kiểm summary với mẫu số 0, sai tổng, ngoài miền và tỷ lệ sai. Kiểm tra định danh thiếu từng trường kể cả khi hai bản giống nhau. TC05 PASS, vẫn phải kiểm dữ liệu đo thật ở TC16. Log riêng tại evidence/tests/L04A/review-*.txt.
+
+### L04A-GIT · Summary PA1
+
+Với 2 câu đúng trên 3 lượt hợp lệ, test_summary_pa1 kiểm giá trị CSV 66.66666666666667 và từ chối tỷ lệ đã làm tròn 66.67 hoặc có ký hiệu %. Khi hiển thị dùng 66.67%. Xem [hợp đồng](DATA_CONTRACT.md).
+
+Trong evidence/tests/approved/L04A/, cases.json ghi danh sách ban đầu (99 đạt, 13 bỏ qua). [review-quick.txt](../evidence/tests/approved/L04A/review-quick.txt) và [review.json](../evidence/tests/approved/L04A/review.json) thuộc lần review trước khi thêm test Summary PA1. TC05 dùng khóa tổng hợp, cần kiểm lại bảng đo thật ở TC16.

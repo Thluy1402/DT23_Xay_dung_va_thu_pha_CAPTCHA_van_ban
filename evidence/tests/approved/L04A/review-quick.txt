@@ -1,0 +1,17 @@
+﻿sss...............................................s..................... [ 53%]
+.............................s........................ssssssss           [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_cnn.py:13: NOT_IMPLEMENTED: TC09
+SKIPPED [1] tests\test_cnn.py:19: NOT_IMPLEMENTED: TC10
+SKIPPED [1] tests\test_cnn.py:25: NOT_IMPLEMENTED: TC11
+SKIPPED [1] tests\test_common.py:159: Symlink creation unavailable
+SKIPPED [1] tests\test_dataset.py:179: Set DT23_FULL_TEST=1
+SKIPPED [1] tests\test_integration.py:13: NOT_IMPLEMENTED: TC16
+SKIPPED [1] tests\test_metrics.py:13: NOT_IMPLEMENTED: TC15
+SKIPPED [1] tests\test_ocr.py:13: NOT_IMPLEMENTED: TC06
+SKIPPED [1] tests\test_ocr.py:19: NOT_IMPLEMENTED: TC07
+SKIPPED [1] tests\test_ocr.py:25: NOT_IMPLEMENTED: TC08
+SKIPPED [1] tests\test_survey.py:13: NOT_IMPLEMENTED: TC12
+SKIPPED [1] tests\test_survey.py:19: NOT_IMPLEMENTED: TC13
+SKIPPED [1] tests\test_survey.py:25: NOT_IMPLEMENTED: TC14
+121 passed, 13 skipped in 14.31s
