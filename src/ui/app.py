@@ -15,7 +15,6 @@ import streamlit as st
 from src.common.contracts import validate_table
 from src.common.utils import dataset_identity, resolve_image, require_same_dataset
 from src.evaluation.comparison import aggregate, load_results, compare
-from src.evaluation.charts import plot
 from src.survey.storage import read_table, commit_session, count_withdrawal
 from src.survey.survey_manager import score, elapsed_ms
 from src.survey.remote import database, export_page, remote_references
@@ -84,6 +83,7 @@ def references(profile):
 
 
 def dashboard(profile):
+    from src.evaluation.charts import plot
     import altair as alt
     import pandas as pd
     ref = references(profile)
