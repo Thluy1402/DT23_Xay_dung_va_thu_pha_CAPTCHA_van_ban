@@ -101,11 +101,11 @@ Khi Lũy giao việc sau TEAM01, A01 giao sơ đồ tensor và kế hoạch CPU,
 
 ## 12. Checklist
 
-- [ ] A01 · Vẽ tensor, lên phương án CPU và dự phòng RAM cùng Lũy → Thiết kế CNN
-- [ ] A02 · Tách bộ đọc theo split, kiểm shape lô và đầu ra mô hình → Loader và model
-- [ ] A03 · Kiểm tra giao tập trước khi học, lưu seed, log và trọng số đã chọn → Checkpoint nội bộ
-- [ ] A04 · Đọc lại trọng số, đo test ba mức và xuất bảng → CSV CNN
-- [ ] A05 · Đối chiếu log, gửi biểu đồ, minh chứng, chương và slide CNN → Báo cáo, slide và biểu đồ CNN
+- [x] A01 · Vẽ tensor, lên phương án CPU và dự phòng RAM cùng Lũy → Thiết kế CNN
+- [x] A02 · Tách bộ đọc theo split, kiểm shape lô và đầu ra mô hình → Loader và model
+- [x] A03 · Kiểm tra giao tập trước khi học, lưu seed, log và trọng số đã chọn → Checkpoint nội bộ
+- [x] A04 · Đọc lại trọng số, đo test ba mức và xuất bảng → CSV CNN
+- [x] A05 · Đối chiếu log, gửi biểu đồ, minh chứng, chương và slide CNN → Báo cáo, slide và biểu đồ CNN
 
 ## 13. Chạy module
 
@@ -121,9 +121,9 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 
 |ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
 |---|---|---|---|---|---|---|---|---|---|---|
-|TC09|Kích thước CNN|Trâm|Unit|CNN và tập riêng|lô N ảnh|đọc tensor|shape N×1×64×160|CHƯA ĐO|NOT RUN|evidence/tests/TC09/|
-|TC10|Đầu ra CNN|Trâm|Unit|CNN và tập riêng|lô hợp lệ|chạy forward|shape N×5×32|CHƯA ĐO|NOT RUN|evidence/tests/TC10/|
-|TC11|Tách tập|Trâm|Integration|CNN và tập riêng|manifest.csv nhóm theo split|so từng cặp tập, source_id và dấu vết ảnh|không giao nguồn hoặc ảnh, đúng tỷ lệ theo mức, phát hiện mẫu cố ý đặt sai split|CHƯA ĐO|NOT RUN|evidence/tests/TC11/|
+|TC09|Kích thước CNN|Trâm|Unit|CNN và tập riêng|lô N ảnh|đọc tensor|shape N×1×64×160, nhãn N×5 `int64` (`2` ca trong `test_cnn.py`)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
+|TC10|Đầu ra CNN|Trâm|Unit|CNN và tập riêng|lô hợp lệ|chạy forward|shape N×5×32 (`N=16,4,1`), lưu metadata run, kiểm va chạm/thu hồi ghi, từ chối thiếu/sai identity & checksum (`8` ca)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
+|TC11|Tách tập|Trâm|Integration|CNN và tập riêng|manifest.csv nhóm theo split|so từng cặp tập, source_id và dấu vết ảnh|0 giao nguồn/pixel, đúng tỷ lệ 80/10/10, đọc ảnh `test` chỉ để kiểm toàn vẹn (không dùng khi học), gắn gốc ảnh loader và chặn `--skip-identity` (`5` ca)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu
