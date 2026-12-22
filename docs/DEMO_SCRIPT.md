@@ -25,7 +25,7 @@ Kiểm âm thanh, che thông báo cá nhân, xem lại toàn bộ video và ki�
 
 ## Đoạn demo của Quân
 
-Tệp `docs/presentation/Quan_demo.mp4` dài 63 giây, gồm ảnh chụp giao diện Chrome với phụ đề tiếng Việt. Có thể ghép vào video nhóm từ 2:25 đến 3:28. Phần còn lại dành cho đối chiếu kết quả và kết luận.
+Kịch bản tham khảo dài 63 giây cho phần trình bày của Quân. Khi demo trực tiếp, dùng số liệu hiện có trên dashboard và nêu rõ phạm vi dữ liệu.
 
 |Mốc trong đoạn phim|Lời thuyết minh gợi ý|
 |---|---|
