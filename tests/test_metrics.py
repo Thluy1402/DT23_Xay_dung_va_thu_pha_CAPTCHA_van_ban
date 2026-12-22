@@ -1,16 +1,66 @@
-"""Module: tests/test_metrics.py
-Assigned owner: Quân
-Responsibility: Kiểm thử metrics
-Input: fixture nội bộ
-Output: kết quả pytest
-Development status: NOT_IMPLEMENTED
-AI assistance: Codex generated INIT01 under Lũy's direction.
-"""
+from src.evaluation.metrics import summarize
 
-import pytest
-
-
-@pytest.mark.skip(reason="NOT_IMPLEMENTED: TC15")
 def test_tc15():
-    """TODO: Thống kê."""
-    raise NotImplementedError
+    rows=[dict(run_id='test',sample_id=f'S0000{i}_Low',level='Low',method='OCR',prediction=p,status=s,correct=c,duration_ms=t) for i,(p,s,c,t) in enumerate([('ABCDE','answered','1','10'),('ABCDE','answered','1','20'),('','blank','0','30'),('','technical_error','','')],1)]
+    r=summarize(rows,'OCR','Low',5,0)
+    assert r['accuracy_pct']==str(200/3)
+    assert r['missing']=='1' and r['blank']=='1' and r['technical_errors']=='1'
+    assert float(r['mean_ms'])==20
+    assert summarize([],'CNN','High',0,0)['accuracy_pct']=='CHƯA ĐO'
+
+
+def test_empty_session_and_scopes():
+    from src.evaluation.comparison import aggregate
+    data = [dict(sample_id=str(i), level='Low', split='test') for i in range(6)]
+    full, common = aggregate(data, data[:5], {}, {'lost':'participant'})
+    assert len(full) == 6 and len(common) == 9
+    assert full[0]['expected'] == '6'
+    assert common[0]['missing'] == '5'
+    assert common[3]['expected'] == '5'
+    assert all(r['accuracy_pct'] == 'CHƯA ĐO' for r in full+common)
+
+
+def test_even_and_plot(tmp_path):
+    from src.evaluation.charts import plot
+    from src.evaluation.metrics import FIELDS
+    from src.survey.storage import write_table
+    rows = [dict(run_id='test', sample_id=f'S0000{i}_Low', level='Low',
+                 method='CNN', prediction='ABC', status='answered',
+                 correct='0', duration_ms=str(t))
+            for i,t in enumerate([1, 10, 20, 81], 1)]
+    result = summarize(rows, 'CNN', 'Low', 5, 1)
+    assert float(result['median_ms']) == 15 and float(result['mean_ms']) == 28
+    csv = tmp_path/'summary.csv'
+    write_table(csv, FIELDS, [result, summarize([], 'OCR', 'Low', 0, 0)])
+    assert plot(csv, tmp_path/'summary.png').read_bytes().startswith(b'\x89PNG')
+
+
+def test_cnn_metadata(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import pytest
+    from src.common.contracts import HEADERS
+    from src.survey.storage import write_table
+    from src.evaluation import comparison
+    identity = {'profile': 'full'}
+    def require_match(left, right):
+        if left != right:
+            raise ValueError('Dataset mismatch')
+    monkeypatch.setattr(comparison, 'require_same_dataset', require_match)
+    path = tmp_path/'results.csv'
+    sample = 'S00001_Low'
+    manifest = [dict(sample_id=sample, source_id='S00001', level='Low',
+                     image_path=f'data/captchas/images/{sample}.png', label='ABCDE', split='test')]
+    write_table(path, HEADERS['machine'], [dict(run_id='test', sample_id=sample,
+                level='Low', method='CNN', prediction='', status='technical_error',
+                correct='', duration_ms='')])
+    meta = dict(dataset_identity=identity, run_id='test', method='CNN',
+                results_csv_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    def load(metadata):
+        path.with_suffix('.metadata.json').write_text(json.dumps(metadata), encoding='utf-8')
+        return comparison.load_results(path, 'CNN', identity, manifest, [])
+    assert load(meta) == load(identity)
+    for update in [dict(run_id='other'), dict(method='OCR'), dict(results_csv_sha256='bad'),
+                   dict(dataset_identity={'profile':'smoke'})]:
+        with pytest.raises(ValueError):
+            load(dict(meta, **update))

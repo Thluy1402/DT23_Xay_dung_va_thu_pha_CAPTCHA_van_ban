@@ -30,3 +30,36 @@ Theo từng nhóm, n gồm answered và blank. Accuracy = 100 × số khớp to�
 |High|Human|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|
 |High|OCR|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|
 |High|CNN|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|CHƯA ĐO|
+
+## Luồng giao diện đề xuất Q01
+
+Đọc thông tin → từ chối (không ghi) hoặc đồng ý → xác minh bộ ảnh → xáo 15 ID → hiển thị ảnh → gửi (kể cả trống) → lưu một lượt → lặp → xác nhận kết thúc. Trước xác nhận có nút rút lui. Smoke tách khỏi dữ liệu chính thức. Chưa mời người cho tới khi kiểm thử giao diện và quyền riêng tư đạt.
+
+## Q01–Q03 · Hướng dẫn vận hành
+
+```mermaid
+flowchart TD
+    A[Thông tin và chọn bộ ảnh] -->|Từ chối| B[Kết thúc, không ghi]
+    A -->|Đồng ý| C[Xác minh bộ ảnh và xáo thứ tự]
+    C --> D[Hiển thị ảnh và bắt đầu đo]
+    D -->|Gửi| E[Chấm trong bộ nhớ]
+    E -->|Còn ảnh| D
+    E -->|Đủ 15| F[Xem thông báo hoàn tất]
+    F -->|Xác nhận| G[Ghi một phiên vào CSV]
+    D -->|Rút lui| H[Hủy dữ liệu, tăng bộ đếm]
+    F -->|Rút lui| H
+```
+
+Bản triển khai giữ lượt chưa chốt trong phiên Streamlit. Khi tải lại trình duyệt, phiên mới không nối tiếp phiên cũ. Không tạo bản sao phiên mở. Rút lui chỉ tăng số tổng trong withdrawals.csv của profile tương ứng. Khi ghi thất bại, giữ phiên để thử lại. Kiểm tra lại khóa trên đĩa trong lúc giữ khóa tệp.
+
+Điều phối viên dùng một máy cục bộ, chọn Chính thức sau khi có bộ full đã duyệt và mời từng người một lần. Xác nhận tự nguyện trước khi bắt đầu. Không ghi danh sách tên. Theo dõi số người riêng biệt bằng kiểm đếm trực tiếp, đối chiếu với số phiên đủ, 150 lượt trở lên và ít nhất 50 lượt mỗi mức. Dừng thu nếu lỗi ảnh hoặc sai phiên bản, ghi sự cố riêng không kèm câu nhập hay định danh. Không sử dụng phiên thử để bù phần thiếu.
+
+Mở Thống kê trong cùng profile để rà tổng số. Mỗi results.csv cần results.metadata.json bên cạnh. Chỉ xuất hai bảng và PNG sau khi nhận đủ ba nguồn. Đối chiếu với Trung trước khi công bố. Khi cần kiểm toán phiên mất hết lượt, truyền danh sách mã phiên đã chốt độc lập vào compare. Dashboard tự suy phiên từ CSV nên không phát hiện được phiên mất toàn bộ dòng.
+
+### Kiểm tra trước buổi khảo sát
+
+Mở **Thống kê → Chính thức** trước khi mời người tham gia để ứng dụng xác minh bộ full trên máy chủ. Lần đầu có thể mất vài phút. Kết quả xác minh được giữ trong bộ nhớ tiến trình theo nội dung CSV, metadata, cấu hình, mã bộ sinh và thuộc tính tệp ảnh. Ứng dụng kiểm tra thêm SHA-256 của từng ảnh hiển thị. Khởi động lại Streamlit để buộc kiểm tra toàn bộ khi nghi ngờ tệp ảnh bị can thiệp.
+
+Đề nghị bên chạy OCR và CNN bàn giao cùng lúc CSV và tệp results.metadata.json lấy từ kết quả dataset_identity("full") của chính bộ đã đo. Năm khóa bắt buộc là contract_version, profile, dataset_version, manifest_sha256 và common_sha256. Không suy đoán phiên bản từ tên file. Ghi lại run_id và checksum CSV mỗi lần nhận. Nếu thiếu metadata, dashboard báo nguồn bị bỏ qua và chặn xuất báo cáo ghép.
+
+Từ phiên bản CNN 1eacfaa, ứng dụng cũng nhận metadata có năm khóa định danh nằm trong dataset_identity. Khi đọc dạng này, ứng dụng kiểm tra thêm run_id và results_csv_sha256. Chỉ dùng CSV và metadata đi cùng một lần chạy.
