@@ -1,0 +1,8 @@
+..............................................................s......... [ 36%]
+..........................................s........................s.... [ 72%]
+........................................................                 [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_common.py:159: Symlink creation unavailable
+SKIPPED [1] tests\test_dataset.py:179: Set DT23_FULL_TEST=1
+SKIPPED [1] tests\test_integration.py:13: NOT_IMPLEMENTED: TC16
+197 passed, 3 skipped in 88.36s (0:01:28)
