@@ -27,3 +27,9 @@ Lũy cung cấp yêu cầu, thông tin dự án và thông số thiết kế. Nh
 | PR #5 Review · 22/12/2026 | Theo các góp ý review PR #5 của Lũy (bao gồm F5-1, F5-2, F5-3), Antigravity hỗ trợ Trâm siết chặt xác minh `dataset_identity`/`manifest_sha256`, bỏ `--skip-identity` ở cả CLI và API trực tiếp, ràng buộc gốc ảnh loader theo dataset đã xác minh, kiểm tra va chạm/thu hồi ghi đầu ra, lưu JSON metadata từng run đánh giá, bổ sung `6` regression test (`15/15 PASS` trên `Python 3.11.0` / `torch==2.12.1+cpu`) và rà soát tài liệu phân biệt kiểm tra toàn vẹn ảnh `test` với quá trình học/chọn mô hình. |
 
 Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Hiện đã triển khai sinh ảnh `smoke` và `full` (`L02`/`L03`), kiểm thử chuẩn hóa `Common` (`L04A`), và huấn luyện/đánh giá thực nghiệm mô hình `CNN` (`A01–A05`) với minh chứng đã kiểm chứng trên `Python 3.11.0`; các phần `OCR` (`T03`), `Khảo sát người dùng` (`Q03`) và tích hợp đối chiếu tổng hợp (`TC16`/`L05`) vẫn đang tiếp tục thực hiện. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.
+
+### L04B-01 · 23/12/2026
+
+Lũy điều phối tích hợp. Codex hỗ trợ sửa bước xác minh bộ OCR, viết lệnh so sánh sơ bộ và kiểm thử, đối chiếu số liệu với các hiện vật đã có. Phần việc này không tạo thêm lượt đo hoặc xác nhận người tham gia. TC16 chính thức còn chờ minh chứng điều phối độc lập.
+
+L04B-FIX-02 · Lũy phụ trách. Codex hỗ trợ sửa luồng đọc metadata OCR, bổ sung kiểm thử nhất quán và đối chiếu kết quả đã khóa. Không tạo dữ liệu khảo sát.

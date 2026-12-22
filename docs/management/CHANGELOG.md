@@ -39,3 +39,7 @@ L04A · Triển khai kiểm dòng, bảng, đường dẫn PNG và định danh.
 L04A-REVIEW · Chặn bảng tham chiếu và báo cáo rỗng, bổ sung kiểm thử và tách trạng thái Common khỏi Integration trong main.py.
 
 L04A-GIT · Chốt Summary PA1, giữ schema 1.0.0 và chính sách dữ liệu PA1-v1. Bổ sung test tỷ lệ 2/3 và minh chứng Common đã duyệt.
+
+L04B-01 · Dùng chung bước xác minh OCR cho dashboard và bảng so sánh. Thêm lệnh tạo hai bảng sơ bộ cùng biểu đồ từ bộ bàn giao đã khóa. Giữ nguyên schema 1.0.0 và dữ liệu PA1-v1.
+
+L04B-FIX-02 · Reader OCR đối chiếu bản sao do bên gọi cung cấp với CSV và metadata trên đĩa trước khi chấp nhận. Giữ chữ ký API và quy tắc v3.

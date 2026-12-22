@@ -88,3 +88,7 @@ L04A · Lũy phụ trách, Codex thực hiện. Trước sửa, Common chưa tri
 L04A-REVIEW · Codex tái hiện 3 lỗi bảng rỗng, sửa và kiểm lại. Quick pytest 121 đạt, 13 bỏ qua. TC05 PASS. Windows không cho tạo symlink, ca junction đạt. Tỷ lệ 2/3 ghi 66.67 chưa qua kiểm tra trước làm tròn. Chờ Lũy quyết định quy tắc xuất số.
 
 L04A-GIT · Lũy duyệt báo cáo và Summary PA1. Common 84 đạt, 1 bỏ qua. Quick pytest 122 đạt, 13 bỏ qua gồm symlink, full roundtrip và TC06–16. TC05 PASS. Đã xác minh lại full, smoke và lịch sử, không sinh lại full. Kết quả trước sửa bảng rỗng có trong review.json ở dạng tổng kết, không có log thô riêng. Chờ review mã trên PR.
+
+L04B-01 · V7-01 HIGH. Trước sửa, reader nhận kết quả thiếu log, log sai checksum và trạng thái chưa hoàn tất. Sau sửa, kiểm lại 8 bộ smoke cho kết quả nhận 1 bộ hợp lệ, từ chối 7 bộ lỗi. Đối chiếu 6 nhóm Full Test và 9 nhóm Common theo PA1. Chờ Lũy review và xác minh số người độc lập trước khi nghiệm thu TC16.
+
+L04B-FIX-02 · Bộ hồi quy OCR kèm probe chuyển từ 11 lỗi và 31 đạt sang 42 đạt. Đối chiếu 15 nhóm và kiểm đơn vị hai biểu đồ đạt. TC16 còn thiếu bằng chứng độc lập.
