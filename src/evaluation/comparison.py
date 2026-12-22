@@ -20,6 +20,8 @@ def verified_input(body, meta, method, identity, data, selection):
     if not isinstance(meta, dict) or meta.get('method') != method:
         raise ValueError('Wrong or absent method')
     require_same_dataset(identity, meta.get('dataset_identity', meta))
+    if any(key in meta and meta[key] != value for key, value in identity.items()):
+        raise ValueError('Conflicting metadata')
     if meta.get('results_csv_sha256') != digest(body):
         raise ValueError('Result checksum mismatch')
     schema = 'human' if method == 'Human' else 'machine'
@@ -80,11 +82,17 @@ def eligible(rows, sessions, verified_people):
             return False
         if r['status'] in ('answered', 'blank'):
             slots[sid].add(r['sample_id'])
-    if any(len(slots[sid]) != 15 for sid in sessions):
+    return verified_counts({sid:len(slots[sid]) for sid in sessions}, sessions, verified_people)
+
+
+def verified_counts(counts, sessions, verified_people):
+    if (len(sessions) < 10 or set(verified_people) != set(sessions)
+            or set(counts) != set(sessions) or sum(counts.values()) < 150
+            or any(n != 15 for n in counts.values())):
         return False
-    people = {uid(verified_people[sid]) for sid in sessions if sid in verified_people}
-    return (len(sessions) >= 10 and len(set(sessions.values())) == len(sessions)
-            and len(people) == len(sessions) and sum(map(len, slots.values())) >= 150)
+    people = {uid(code) for code in verified_people.values()}
+    return (len(set(sessions.values())) == len(sessions) == len(people)
+            and people.isdisjoint(sessions) and people.isdisjoint(sessions.values()))
 
 
 def aggregate(data, selection, results, sessions):
@@ -164,7 +172,9 @@ def compare(manifest: Path, common: Path, human: Path, ocr: Path, cnn: Path,
         results['Human'].extend(rows)
         audit['exports'].append({k:meta[k] for k in
                                  ('export_id','results_csv_sha256','sessions_sha256')})
-        audit['withdrawals'] += int(meta['withdrawals'])
+        if type(meta.get('withdrawals')) is not int or meta['withdrawals'] < 0:
+            raise ValueError('Invalid withdrawal count')
+        audit['withdrawals'] += meta['withdrawals']
     if registry != sessions:
         raise ValueError('Coordinator registry mismatch')
     validate_table(results['Human'], 'human', data, selection)

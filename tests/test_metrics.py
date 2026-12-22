@@ -96,3 +96,19 @@ def test_eligibility_fails_without_people():
     from src.evaluation.comparison import eligible
     assert not eligible([], {}, {})
     assert not eligible([], {str(i):str(i) for i in range(10)}, {})
+
+
+def test_distinct_people_gate_is_separate_from_counts():
+    from uuid import uuid4
+    from src.evaluation.comparison import verified_counts
+    # Threshold arithmetic only, no trial data or exported results.
+    ids = {str(uuid4()):str(uuid4()) for _ in range(10)}
+    codes = {k:str(uuid4()) for k in ids}
+    counts = dict.fromkeys(ids,15)
+    first, second = list(ids)[:2]
+    assert verified_counts(counts, ids, codes)
+    assert not verified_counts(counts, ids, ids)
+    assert not verified_counts(counts, ids, {})
+    assert not verified_counts(counts, ids, {**codes,first:codes[second]})
+    assert not verified_counts({**counts,first:14}, ids, codes)
+    assert not verified_counts(counts, {**ids,first:ids[second]}, codes)

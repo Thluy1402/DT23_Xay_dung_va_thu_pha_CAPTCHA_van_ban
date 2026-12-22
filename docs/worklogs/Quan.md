@@ -48,3 +48,13 @@ ChatGPT triển khai bản nháp UI, storage, scoring, metrics, comparison, char
 - Cập nhật chương 06–07 và nội dung slide theo một phiên Human chính thức đã xác minh trên 15 ID Common. Kết quả sơ bộ đạt 15/15, trung bình 6,07 giây/ảnh. Xuất bảng và biểu đồ Human cục bộ tại evidence/comparison/quan-pilot-01/. Q03 còn thiếu chín người. Không đưa mã phiên hay dữ liệu thô vào Git.
 - Cập nhật chương 06–07 theo hai phiên có sẵn và kiểm tra định dạng metadata CNN tại 1eacfaa. Pytest đạt 141 ca, 9 ca bỏ qua. Tạo đoạn demo 63 giây bằng ảnh chụp Chrome cục bộ và phụ đề, không gửi thêm câu trả lời. Không chỉnh slide trong lần cập nhật này.
 - Đối chiếu hai phiên cục bộ và một phiên Render cùng Common PA1-v1. Cập nhật báo cáo sơ bộ với 44/45 lượt đúng, một lượt bỏ trống. Chỉ nộp thống kê tổng hợp, giữ video, khóa truy cập và CSV cá nhân ngoài bản nộp.
+
+## 22/12/2026 · Review PR #6 với hỗ trợ Codex
+
+- Tạm dừng nhận phiên chính thức ở cả máy cục bộ và Render. Đã kiểm tra trang đang đóng và thao tác xuất bằng quyền điều phối. Không mời thêm người.
+- F6-1 và F6-3 dùng giao dịch SQLite/PostgreSQL, sổ phiên riêng và kiểm đếm người do điều phối viên xác nhận. Di chuyển theo cách đọc bản cũ, giữ nguyên dữ liệu gốc. Mô phỏng mất phản hồi sau commit trên PostgreSQL 18 cục bộ qua TLS bằng phiên smoke đã có.
+- F6-2 và F6-4 kiểm method, run hoặc export, dataset, SHA-256 và sổ phiên. Gói Human xuất trong bộ nhớ, thư mục báo cáo công bố sau khi ghi xong.
+- F6-5 loại mã mời trong URL, tách khóa quản trị và mã mời mới, hạn chế ACL cục bộ, ghi quy trình thu hồi và hủy ở SURVEY_PROTOCOL.md. Chưa xóa dữ liệu. Không đưa bản xuất vào Git.
+- F6-6 bổ sung kiểu trả về, kiểm tra video cục bộ và lịch sử theo chương 06, không rewrite lịch sử.
+- python -X utf8 -m pytest -q --tb=short đạt 153 ca, 9 ca bỏ qua, 0 lỗi. Hai nguồn giữ đủ 135 lượt của chín phiên. Kết quả vẫn là sơ bộ. Chờ nhóm duyệt trước khi mở lại.
+- Chạy riêng python -X utf8 -m pytest tests/test_survey.py tests/test_metrics.py -q --tb=short -rs trên máy có bộ smoke, 31/31 ca đạt trong 13,43 giây. Các ca phát lại phiên có thể bỏ qua ở bản clone thiếu tệp thử cục bộ.

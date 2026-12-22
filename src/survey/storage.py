@@ -60,12 +60,14 @@ def withdraw(session_id: str, output: Path) -> None:
 
 
 def commit_session(output, identity, records, manifest, common):
-    """Publish all answers once, under the same lock as single-row saves."""
+    """Legacy smoke only. Full releases must go through the ledger and ZIP export."""
     import json
     from src.common.contracts import validate_table
     from src.common.utils import require_same_dataset
 
     require_same_dataset(identity, identity)
+    if identity.get('profile') != 'smoke':
+        raise ValueError('Official writes require the transaction ledger')
     if (len(records) != 15 or len({r['session_id'] for r in records}) != 1
             or {r['sample_id'] for r in records} != {r['sample_id'] for r in common}
             or any(r['status'] == 'technical_error' for r in records)):
@@ -75,8 +77,6 @@ def commit_session(output, identity, records, manifest, common):
         meta = output.with_suffix('.metadata.json')
         if output.exists() or meta.exists():
             require_same_dataset(identity, json.loads(meta.read_bytes()))
-        else:
-            meta.write_text(json.dumps(identity), encoding='utf-8')
         rows = read_table(output, 'human') if output.exists() else []
         prior = [r for r in rows if r['session_id'] == records[0]['session_id']]
         if prior == records:
@@ -84,7 +84,21 @@ def commit_session(output, identity, records, manifest, common):
         if prior:
             raise ValueError('Session already recorded')
         validate_table(rows + records, 'human', manifest, common)
-        write_table(output, HEADERS['human'], rows + records)
+        if meta.exists():
+            write_table(output, HEADERS['human'], rows + records)
+            return
+        with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+            candidate = Path(staging)/output.name
+            write_table(candidate, HEADERS['human'], records)
+            sidecar = candidate.with_suffix('.metadata.json')
+            sidecar.write_text(json.dumps(identity), encoding='utf-8')
+            os.replace(sidecar, meta)
+            try:
+                os.replace(candidate, output)
+            except OSError:
+                if not output.exists():
+                    meta.unlink(missing_ok=True)
+                raise
 
 
 def count_withdrawal(output):

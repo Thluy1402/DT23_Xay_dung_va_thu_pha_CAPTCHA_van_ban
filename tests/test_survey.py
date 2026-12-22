@@ -232,3 +232,35 @@ def test_render_rejects_old_invitation(monkeypatch):
     app.run()
     assert not app.exception and not app.button and not app.radio
     assert 'tạm dừng' in app.info[-1].value
+
+
+def test_smoke_initial_publish_failure(recorded, monkeypatch):
+    import os
+    from src.survey.storage import commit_session
+    s = recorded
+    original = os.replace
+    def fail_last(source, target):
+        if target == s['output']:
+            raise OSError('cannot publish')
+        original(source,target)
+    monkeypatch.setattr(os, 'replace', fail_last)
+    with pytest.raises(OSError):
+        commit_session(s['output'],s['identity'],s['records'],s['data'],s['common'])
+    assert not s['output'].exists()
+    assert not s['output'].with_suffix('.metadata.json').exists()
+
+
+def test_retry_never_changes_confirmed_decision():
+    from src.ui.app import reconcile
+    calls = []
+    def perform(action, s):
+        calls.append(action)
+        return 'confirmed'
+    assert reconcile(perform, {'pending':'withdraw'}) == 'confirmed'
+    assert calls == ['status']
+
+
+def test_fail_closed_on_unknown_transaction():
+    from src.ui.app import reconcile
+    with pytest.raises(ValueError):
+        reconcile(lambda *_:'unknown', {'pending':'withdraw'})
