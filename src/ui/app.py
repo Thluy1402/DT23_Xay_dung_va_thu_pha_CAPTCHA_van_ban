@@ -17,7 +17,10 @@ from src.common.utils import dataset_identity, resolve_image, require_same_datas
 from src.evaluation.comparison import aggregate, load_results, compare
 from src.evaluation.charts import plot
 from src.survey.storage import read_table, commit_session, count_withdrawal
-from src.survey.survey_manager import submit, elapsed_ms
+from src.survey.survey_manager import score, elapsed_ms
+from src.survey.remote import database, export_page, remote_references
+
+REMOTE = bool(os.getenv('DT23_DB') or os.getenv('RENDER_SERVICE_ID'))
 
 CONFIG = json.loads(Path('config/survey.json').read_bytes())
 STYLE = """
@@ -167,22 +170,28 @@ def survey(s, received):
     st.progress(n/15, text=f'Đã trả lời {n} / 15')
     if st.button('Dừng và rút lui', key='withdraw'):
         try:
-            count_withdrawal(s['output'])
+            if REMOTE:
+                database('withdraw')
+            else:
+                count_withdrawal(s['output'])
         except (ValueError, OSError, IndexError):
             finish('Đã hủy phiên. Không cập nhật được bộ đếm rút lui.')
         finish('Đã hủy phiên. Không lưu câu trả lời hay mã phiên.')
     if n == 15:
         st.success('Bạn đã trả lời đủ 15 ảnh. Xác nhận để lưu các lượt ẩn danh.')
         if st.button('Xác nhận kết thúc', type='primary'):
-            require_same_dataset(s['identity'], release_identity(s['identity']['profile'], s['base']))
-            commit_session(s['output'], s['identity'], s['records'], s['data'], s['common'])
+            if REMOTE:
+                database('commit', s)
+            else:
+                require_same_dataset(s['identity'], release_identity(s['identity']['profile'], s['base']))
+                commit_session(s['output'], s['identity'], s['records'], s['data'], s['common'])
             finish('Cảm ơn bạn! Đã lưu 15 lượt ẩn danh.')
         return
     sample = s['order'][n]
     row = s['index'][sample]
     with st.container(border=True):
         st.subheader(f'Ảnh {n+1:02d} / 15')
-        png = resolve_image(row['image_path']).read_bytes()
+        png = s['images'][sample] if REMOTE else resolve_image(row['image_path']).read_bytes()
         if hashlib.sha256(png).hexdigest() != s['checks'][sample]:
             raise ValueError('Image changed during session')
         st.columns([1,3,1])[1].image(png, width=320)
@@ -196,7 +205,7 @@ def survey(s, received):
             trial = {k:s[k] for k in ('session_id','participant_id','trial_id')}
             trial.update(sample_id=sample, level=row['level'], consent='true',
                          duration_ms=str(elapsed_ms(s['start'], received)))
-            record = submit(trial, answer, s['base']/'manifest.csv', s['base']/'common.csv')
+            record = score(trial, answer, s['data'], s['common'])
             s['records'].append(record)
             s.update(start=None, trial_id=str(uuid4()))
             st.rerun()
@@ -205,6 +214,13 @@ def survey(s, received):
 def render():
     received = time.monotonic_ns()
     st.set_page_config(page_title='CAPTCHA Lab', page_icon='🔎', layout='wide')
+    invitation = os.environ.get('DT23_INVITE')
+    if REMOTE and not (invitation and os.getenv('DT23_DB') and os.getenv('DT23_IMAGES')):
+        st.error('Khảo sát chưa sẵn sàng.')
+        return
+    if invitation and st.query_params.get('invite') != invitation:
+        st.warning('Vui lòng mở đầy đủ đường dẫn trong lời mời khảo sát.')
+        return
     st.markdown(STYLE, unsafe_allow_html=True)
     st.markdown("""<div class="banner"><small>ATTT &nbsp; / &nbsp; DT23</small>
     <h1>CAPTCHA Lab</h1><p>Khả năng đọc ký tự qua ba mức nhiễu</p></div>""", unsafe_allow_html=True)
@@ -215,13 +231,26 @@ def render():
         st.caption('Chạy thử' if state.survey['identity']['profile']=='smoke' else 'Khảo sát chính thức')
         survey(state.survey, received)
         return
-    left, right = st.columns(2)
-    page = left.radio('Không gian', ['Khảo sát', 'Thống kê'], horizontal=True)
-    profile = right.radio('Bộ ảnh', ['smoke','full'], horizontal=True,
-                          format_func=lambda x: 'Chạy thử' if x=='smoke' else 'Chính thức')
+    if REMOTE and st.query_params.get('export') == '1':
+        export_page(st)
+        return
+    if REMOTE or os.environ.get('DT23_PARTICIPANT_ONLY') == '1':
+        page, profile = 'Khảo sát', 'full'
+        st.caption('Khảo sát chính thức · Mỗi người vui lòng tham gia một lần.')
+        if REMOTE:
+            st.info('Render lưu lượt đã xác nhận trên PostgreSQL và có thể xử lý địa chỉ IP khi kết nối. '
+                    'Thời gian đo bao gồm độ trễ mạng. Chỉ nhập ký tự trong ảnh.')
+        elif invitation:
+            st.info('Kết nối qua Cloudflare. Dịch vụ trung gian có thể xử lý địa chỉ IP và dữ liệu truyền. '
+                    'Chỉ nhập ký tự trong ảnh. Thời gian đo bao gồm độ trễ mạng.')
+    else:
+        left, right = st.columns(2)
+        page = left.radio('Không gian', ['Khảo sát', 'Thống kê'], horizontal=True)
+        profile = right.radio('Bộ ảnh', ['smoke','full'], horizontal=True,
+                              format_func=lambda x: 'Chạy thử' if x=='smoke' else 'Chính thức')
     if profile == 'smoke':
         st.info('Chạy thử • Kết quả lưu riêng và không tính vào nghiên cứu.')
-    elif not Path('data/captchas/manifest.csv').exists():
+    elif not REMOTE and not Path('data/captchas/manifest.csv').exists():
         st.warning('Chưa có bộ ảnh full đã duyệt. Chưa thể khảo sát hoặc so sánh chính thức.')
         return
     if page == 'Thống kê':
@@ -233,13 +262,13 @@ def render():
                  'Có thể bỏ trống và lượt đó được tính sai.')
         st.write('Khảo sát tự nguyện. Mỗi lượt ghi mã ngẫu nhiên, ảnh, mức nhiễu, trạng thái, '
                  'đúng/sai và thời gian. Không lưu nội dung nhập, tên hoặc thông tin liên hệ.')
-        st.caption('Quân và Lũy quản lý dữ liệu cục bộ đến khi chấm xong. Có thể rút lui trước '
+        st.caption('Quân và Lũy quản lý kết quả đến khi chấm xong. Có thể rút lui trước '
                    'khi xác nhận. Tải lại trang sẽ mất phiên chưa chốt. Sau khi lưu không thể tìm theo tên.')
         yes, no = st.columns([2,1])
         if no.button('Từ chối', width='stretch'):
             st.info('Không có dữ liệu nào được ghi.')
         if yes.button('Đồng ý và bắt đầu', type='primary', width='stretch'):
-            s = references(profile)
+            s = remote_references() if REMOTE else references(profile)
             random.SystemRandom().shuffle(s['order'])
             s.update(session_id=str(uuid4()), participant_id=str(uuid4()), trial_id=str(uuid4()),
                      records=[], start=None)

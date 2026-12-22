@@ -9,6 +9,12 @@ def submit(trial: Row, answer: str, manifest: Path, common: Path) -> Row:
         raise ValueError('Consent required')
     data = read_table(manifest, 'manifest')
     selection = read_table(common, 'common')
+    return score(trial, answer, data, selection)
+
+
+def score(trial, answer, data, selection):
+    if trial.get('consent') != 'true':
+        raise ValueError('Consent required')
     validate_table(selection, 'common', data)
     index = {r['sample_id']: r for r in data}
     sample = trial.get('sample_id')
