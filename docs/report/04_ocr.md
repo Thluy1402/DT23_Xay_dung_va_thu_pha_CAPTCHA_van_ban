@@ -1,52 +1,54 @@
-# Cài đặt và thực nghiệm OCR
+# 04. Đánh giá phương pháp OCR (Tesseract)
 
-Phụ trách — Trung · COMPLETED
+## 1. Mục tiêu và phạm vi
+Thực hiện đánh giá khả năng nhận dạng CAPTCHA văn bản bằng phương pháp OCR truyền thống (**Tesseract OCR**) trên toàn bộ tập `split=test` chính thức của bộ dữ liệu `DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban` (`profile: full`, 1.500 ảnh chia đều 3 mức `Low`, `Medium`, `High`).
 
-## 1. Môi trường và phiên bản
-- **Hệ điều hành:** Windows 10/11 (x64)
-- **Python:** 3.11.9 (môi trường ảo `.venv`)
-- **OCR Engine:** Tesseract-OCR `v5.5.3.20260724` (`C:\Program Files\Tesseract-OCR\tesseract.EXE`)
-- **Ngôn ngữ cài sẵn:** `eng`, `osd`
-- **Thư viện Python:** `pytesseract==0.3.13`, `pillow==13.0.0`, `pytest==9.2.0`
+- **Nhánh phát triển:** `feature/trung-ocr`
+- **Phiên bản mã nguồn:** Sau khi khắc phục toàn bộ yêu cầu tại review `a6e9a3f` và blocker `TEAM-REVIEW-02`.
+- **Interface chuẩn:**
+  - `recognize(image, config) -> str`
+  - `evaluate(manifest, config, run_id, output) -> Path`
 
-## 2. Cấu hình OCR (`config/ocr.json`)
-- `engine`: `tesseract`
-- `lang`: `eng`
-- `oem`: `3` (mặc định của Tesseract)
-- `psm`: `7` (chế độ đọc 1 dòng văn bản — phù hợp CAPTCHA 5 ký tự)
-- `char_whitelist`: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 ký tự theo `DATA_CONTRACT.md`)
+## 2. Cấu hình và môi trường thực nghiệm
+- **Môi trường:** Windows 10 x64 (`Windows-10-10.0.26200-SP0`), Python `3.11.9` (`.venv`), `pytesseract==0.3.13`, `pytest==9.2.0`.
+- **Engine:** Tesseract OCR `v5.5.3.20260724` (tự động dò qua biến môi trường `TESSERACT_CMD`, cấu hình cục bộ hoặc `PATH`; không hardcode đường dẫn tuyệt đối trong `config/ocr.json`).
+- **Tham số OCR (`config/ocr.json`):** `lang=eng`, `oem=3`, `psm=7`, `char_whitelist=ABCDEFGHJKLMNPQRSTUVWXYZ23456789`.
+- **Cách đo thời gian (`duration_ms`):** Sử dụng `time.perf_counter()` bắt đầu **sau khi đã giải mã PNG vào bộ nhớ**, **trước bước chuyển ảnh xám và tiền xử lý** (bao gồm thời gian gọi tiến trình con Tesseract).
 
-## 3. Quy trình thực nghiệm và chấm điểm
-- **Đầu vào:** Đọc các dòng có `split=test` trong `data/captchas/manifest.csv`. Không truyền nhãn `label` cho hàm `recognize`.
-- **Tiền xử lý & đo thời gian:** Ảnh được nạp vào bộ nhớ và chuyển sang ảnh xám (`L`) trước khi bắt đầu bấm đồng hồ đơn điệu (`time.perf_counter()`). `duration_ms` tính bằng millisecond (ms) từ lúc ảnh đã nạp đến khi có chuỗi dự đoán (không cộng thời gian khởi tạo).
-- **Chuẩn hóa dự đoán:** Chỉ `strip()` và `upper()`, không sửa ký tự gần giống.
-- **Trạng thái ghi nhận:**
-  - `answered`: chuỗi có nội dung; `correct=1` nếu khớp toàn chuỗi 5 ký tự, ngược lại `0`.
-  - `blank`: chuỗi rỗng sau chuẩn hóa; `correct=0`, vẫn thuộc mẫu số tính accuracy.
-  - `technical_error`: lỗi thiếu ảnh hoặc ảnh hỏng; để trống `prediction`, `correct`, `duration_ms`.
-- **Lệnh chạy thực nghiệm:** `.\.venv\Scripts\python.exe -X utf8 -m src.ocr.evaluator`
-- **Đầu ra:** `evidence/ocr/results.csv` và `evidence/ocr/metadata.json`
+## 3. Ràng buộc dữ liệu và toàn vẹn (DATA_CONTRACT v1.0.0)
+- Sử dụng đầy đủ 5 hàm từ Common Module: `dataset_identity`, `require_same_dataset`, `resolve_image`, `read_machine`, `validate_table`.
+- **Chặn dữ liệu giả mạo (`TEAM-REVIEW-02`):** Evaluator kiểm tra trực tiếp SHA-256 của cả `manifest.csv` và `common.csv` thực tế đối chiếu với `dataset_identity("full")` và `evidence/generator/approved/L03/checksums.json`, đồng thời xác minh đủ **1.500 ID test** và **15 mẫu Common Set** trước khi chạy.
+- **Ghi an toàn và rollback:** Kiểm tra trước toàn bộ 3 đường dẫn đầu ra (`results_v3.csv`, `results_v3.metadata.json`, `results_v3.errors.log`) để không ghi đè kết quả cũ; ghi qua file tạm và rollback toàn bộ nếu validation hoặc công bố thất bại.
+- **Định danh bộ dữ liệu (`full`):**
+  - `dataset_version`: `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
+  - `manifest.csv` SHA-256: `a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998`
+  - `common.csv` SHA-256: `1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae`
 
-## 4. Kết quả thực nghiệm trên tập L03 Full (1.500 ảnh test)
-- **Dataset version:** `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
-- **Run ID:** `ocr_20261222_215500` | **Method:** `OCR`
-- **Cấu hình:** Tesseract `v5.5.3.20260724` (`--oem 3 --psm 7`), whitelist 32 ký tự theo `DATA_CONTRACT v1.0.0`.
-- **SHA-256 `results.csv`:** `fbb62c45f6551e7d39c40c4bd964b60be26afa9ae099c04688448e5cc7da1af1`
-- **Kiểm thử tự động:** `pytest -v tests/test_ocr.py` đạt **3/3 PASSED** (`TC06`, `TC07`, `TC08` — log lưu tại `evidence/tests/ocr_pytest.txt`).
+## 4. Kết quả thực nghiệm chính thức (`ocr_20261222_v3`)
+- **`run_id`:** `ocr_20261222_v3`
+- **`results_csv_sha256`:** `43c927d71ef284e6634759e9f248140ace68353aaa262b5a25b718a49a522667`
+- **File minh chứng (gửi riêng ngoài GitHub công khai):** `evidence/ocr/results_v3.csv`, `evidence/ocr/results_v3.metadata.json`, `evidence/tests/ocr_pytest_v3.txt`.
 
-| Mức độ | Tổng | Hợp lệ | Đúng | Sai | Rỗng (`blank`) | Lỗi kỹ thuật | Accuracy (%) | Mean (ms) | Median (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Low | 500 | 500 | 193 | 293 | 14 | 0 | **38.60%** | 98.68 | 93.79 |
-| Medium | 500 | 500 | 75 | 374 | 51 | 0 | **15.00%** | 95.62 | 93.61 |
-| High | 500 | 500 | 18 | 201 | 281 | 0 | **3.60%** | 93.50 | 91.72 |
+| Mức độ | Tổng số mẫu | Đúng | Blank | Lỗi kỹ thuật | Độ chính xác (%) | Thời gian TB (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Low** | 500 | 193 | 14 | 0 | **38.60%** | 132.19 |
+| **Medium** | 500 | 75 | 51 | 0 | **15.00%** | 132.63 |
+| **High** | 500 | 18 | 281 | 0 | **3.60%** | 130.57 |
+| **Tổng** | **1.500** | **286** | **346** | **0** | **19.07%** | — |
 
-**Nhận xét:**
-- Khi độ khó tăng từ **Low → Medium → High**, độ chính xác của Tesseract OCR giảm mạnh từ **38.60%** xuống **15.00%** và chỉ còn **3.60%**.
-- Số lượng dự đoán rỗng (`blank`) tăng đột biến từ **14** (2.8%) ở mức Low lên **51** (10.2%) ở mức Medium và **281** (56.2%) ở mức High — vẫn được giữ trong mẫu số `n = 500` theo `DATA_CONTRACT v1.0.0`.
-- Không ghi nhận lỗi kỹ thuật (`technical_error = 0`); thời gian xử lý ổn định khoảng **91.7–98.7 ms/ảnh**.
+*(Kết quả nhận dạng khớp tuyệt đối với các lượt chạy lịch sử `a6e9a3f` và `ocr_20261222_v2`.)*
 
-## 5. Phân tích lỗi và giới hạn
-- **Suy giảm mạnh do nhiễu và biến dạng:** Tesseract là OCR truyền thống được huấn luyện cho văn bản sạch, không chịu được mật độ đường nhiễu, chấm nhiễu và độ nghiêng ký tự ở mức Medium/High, dẫn đến tỷ lệ đoán sai và bỏ trống tăng cao.
-- **Hiện tượng trả rỗng (`blank`) chiếm đa số ở mức High:** Hơn một nửa số ảnh mức High (`281/500`, tương đương `56.2%`) bị Tesseract trả chuỗi rỗng do không tách được dòng văn bản hợp lệ.
-- **Không tận dụng được ràng buộc độ dài:** Tesseract hoạt động độc lập theo ký tự/dòng và không biết trước rằng CAPTCHA luôn có cố định 5 ký tự, nên dễ xuất ra chuỗi thừa/thiếu ký tự khi gặp nét đứt hoặc dính nét.
-- **Chi phí thời gian gọi tiến trình con:** Do `pytesseract` gọi thực thi `tesseract.EXE` qua tiến trình con cho từng ảnh nên thời gian trung bình (~94–99 ms/ảnh) cao hơn so với mô hình CNN chạy trực tiếp trong bộ nhớ.
+## 5. Nhận xét
+- Tesseract OCR hoạt động ở mức khá thấp ngay cả trên mức **Low** (38.60%) và sụt giảm mạnh ở **Medium** (15.00%) và **High** (3.60%).
+- Nguyên nhân chính là OCR truyền thống không chịu được mật độ đường nhiễu và chấm nhiễu ở mức Medium/High, dẫn tới tỷ lệ trả về rỗng (`blank`) tăng vọt từ 14 mẫu (Low) lên 281 mẫu (High).
+- Thời gian xử lý trung bình ổn định khoảng ~130–133 ms/ảnh ở cả 3 mức độ, phần lớn là chi phí gọi tiến trình con Tesseract qua `pytesseract`.
+
+## 6. Kết quả kiểm thử tự động (`tests/test_ocr.py`)
+- Kết quả: **8/8 PASSED** (`1.17s`), lưu log tại `evidence/tests/ocr_pytest_v3.txt`.
+- Đã tách unit test nhanh bằng fixture khỏi test dữ liệu thật `TC06`, bao gồm:
+  - `test_fixture_recognize_outputs` (chuẩn hóa chuỗi đúng, blank, sai độ dài)
+  - `test_regression_reject_smoke_manifest_masquerading_as_full` (regression test chặn lỗi smoke manifest sửa `split=test`, thiếu `common.csv` giả danh `full`)
+  - `test_tc07` (thiếu file ảnh -> `FileNotFoundError`)
+  - `test_tc08` (ảnh hỏng -> `ValueError`)
+  - `test_fixture_engine_error` (thiếu engine Tesseract -> `FileNotFoundError`)
+  - `test_tc06` (kiểm chứng đầy đủ 1.500 mẫu `split=test`, nhãn `manifest.csv`, `common.csv`, `run_id`, `results_csv_sha256` và quy tắc `blank`/`technical_error`).

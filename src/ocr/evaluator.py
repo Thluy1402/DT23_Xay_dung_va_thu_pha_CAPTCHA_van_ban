@@ -14,7 +14,7 @@ import pytesseract
 
 from src.common.contracts import read_machine, validate_table
 from src.common.utils import dataset_identity, require_same_dataset, resolve_image
-from src.ocr.recognizer import _resolve_tesseract_cmd, recognize
+from src.ocr.recognizer import _resolve_tesseract_cmd, recognize_with_timing
 
 EXPECTED_HEADER = [
     "run_id",
@@ -32,22 +32,95 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _load_manifest(manifest_path: Path) -> list[dict[str, str]]:
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"Chưa tìm thấy {manifest_path} (cần sinh dataset trước).")
-    with manifest_path.open("r", encoding="utf-8", newline="") as f:
+def _load_csv_rows(path: Path, label: str) -> list[dict[str, str]]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy {label}: {path}")
+    with path.open("r", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
 
 
 def _load_ocr_config(config: dict[str, Any] | Path | None) -> dict[str, Any]:
     if config is None:
-        config_path = Path("config/ocr.json")
-        return json.loads(config_path.read_text(encoding="utf-8"))
+        return json.loads(Path("config/ocr.json").read_text(encoding="utf-8"))
     if isinstance(config, Path):
         return json.loads(config.read_text(encoding="utf-8"))
     if isinstance(config, dict):
         return config
     raise TypeError("config phải là dict hoặc Path tới file JSON.")
+
+
+def _verify_full_dataset_binding(
+    manifest: Path,
+    cfg: dict[str, Any],
+) -> tuple[dict[str, str], list[dict[str, str]], list[dict[str, str]]]:
+    """Ràng buộc chặt chẽ manifest thực tế, common.csv và gốc ảnh với dataset_identity('full')."""
+    profile = str(cfg.get("profile", "full"))
+    local_identity = dataset_identity(profile)
+
+    common_path = manifest.parent / "common.csv"
+    if not common_path.is_file():
+        raise ValueError(
+            f"Thiếu common.csv cạnh manifest ({common_path}). "
+            "Không cho phép chạy hoặc gắn nhãn identity full khi thiếu Common Set."
+        )
+
+    actual_manifest_sha = _sha256_file(manifest)
+    actual_common_sha = _sha256_file(common_path)
+
+    # Bắt buộc SHA-256 của manifest và common thực tế khớp với identity chính thức
+    expected_manifest_sha = local_identity.get("manifest") or local_identity.get("manifest_sha256")
+    expected_common_sha = local_identity.get("common") or local_identity.get("common_sha256")
+    if expected_manifest_sha and actual_manifest_sha != expected_manifest_sha:
+        raise ValueError(
+            f"manifest SHA-256 không khớp với dataset {profile}! "
+            f"Thực tế={actual_manifest_sha}, Kỳ vọng={expected_manifest_sha}"
+        )
+    if expected_common_sha and actual_common_sha != expected_common_sha:
+        raise ValueError(
+            f"common.csv SHA-256 không khớp với dataset {profile}! "
+            f"Thực tế={actual_common_sha}, Kỳ vọng={expected_common_sha}"
+        )
+
+    # Đối chiếu thêm với checksums.json đã duyệt của L03 nếu là profile full
+    ref_checksum_path = Path("evidence/generator/approved/L03/checksums.json")
+    if profile == "full" and ref_checksum_path.is_file():
+        ref_data = json.loads(ref_checksum_path.read_text(encoding="utf-8"))
+        if actual_manifest_sha != ref_data["manifest"]:
+            raise ValueError(
+                f"manifest thực tế ({manifest}) không khớp L03 checksums.json!"
+            )
+        if actual_common_sha != ref_data["common"]:
+            raise ValueError(
+                f"common.csv thực tế ({common_path}) không khớp L03 checksums.json!"
+            )
+        ref_identity = {
+            "dataset_version": ref_data["dataset_version"],
+            "manifest": ref_data["manifest"],
+            "common": ref_data["common"],
+        }
+        if set(ref_identity.keys()).issubset(local_identity.keys()):
+            require_same_dataset(local_identity, ref_identity)
+
+    all_rows = _load_csv_rows(manifest, "manifest")
+    test_rows = [r for r in all_rows if r.get("split") == "test"]
+    common_rows = _load_csv_rows(common_path, "common.csv")
+
+    if profile == "full":
+        if len(test_rows) != 1500:
+            raise ValueError(
+                f"Tập test của profile full phải có đúng 1.500 ảnh, nhưng nhận được {len(test_rows)}."
+            )
+        if len(common_rows) != 15:
+            raise ValueError(
+                f"Common Set của profile full phải có đúng 15 ảnh, nhưng nhận được {len(common_rows)}."
+            )
+
+    test_ids = {r["sample_id"] for r in test_rows}
+    common_ids = {r["sample_id"] for r in common_rows}
+    if not common_ids.issubset(test_ids):
+        raise ValueError("Common Set không nằm trọn trong tập test của manifest.")
+
+    return local_identity, test_rows, common_rows
 
 
 def evaluate(
@@ -56,46 +129,25 @@ def evaluate(
     run_id: str,
     output: Path,
 ) -> Path:
-    """Chạy đánh giá OCR trên tập split=test theo đúng interface và DATA_CONTRACT."""
-    manifest = Path(manifest)
-    output = Path(output)
+    """Chạy đánh giá OCR theo đúng interface: evaluate(manifest, config, run_id, output) -> Path."""
+    manifest = Path(manifest).resolve()
+    output = Path(output).resolve()
     cfg = _load_ocr_config(config)
 
-    # Kiểm tra trùng đường dẫn đầu ra (không ghi đè file kết quả đã có)
-    if output.exists():
-        raise FileExistsError(f"Đường dẫn đầu ra đã tồn tại: {output}. Hãy dùng run_id hoặc đường dẫn mới.")
-
-    # Xác minh dataset chính thức bằng Common Module
-    profile = str(cfg.get("profile", "full"))
-    local_identity = dataset_identity(profile)
-    ref_checksum_path = Path("evidence/generator/approved/L03/checksums.json")
-    if profile == "full" and ref_checksum_path.is_file():
-        ref_data = json.loads(ref_checksum_path.read_text(encoding="utf-8"))
-        ref_identity = {
-            "dataset_version": ref_data["dataset_version"],
-            "manifest": ref_data["manifest"],
-            "common": ref_data["common"],
-        }
-        # Chỉ kiểm tra nếu dataset_identity có cùng các khóa
-        if set(ref_identity.keys()).issubset(local_identity.keys()):
-            require_same_dataset(local_identity, ref_identity)
-
-    all_rows = _load_manifest(manifest)
-    test_rows = [r for r in all_rows if r.get("split") == "test"]
-    if not test_rows:
-        raise ValueError(f"Không có dòng nào có split=test trong {manifest}")
-
-    # Tải common.csv nếu tồn tại để validate_table
-    common_path = manifest.parent / "common.csv"
-    common_rows: list[dict[str, str]] = []
-    if common_path.is_file():
-        with common_path.open("r", encoding="utf-8", newline="") as f:
-            common_rows = list(csv.DictReader(f))
-
-    output.parent.mkdir(parents=True, exist_ok=True)
     metadata_path = output.with_name(f"{output.stem}.metadata.json")
     error_log_path = output.with_name(f"{output.stem}.errors.log")
 
+    # Kiểm tra TOÀN BỘ đường dẫn đầu ra trước khi ghi (không ghi đè kết quả cũ)
+    for target in (output, metadata_path, error_log_path):
+        if target.exists():
+            raise FileExistsError(
+                f"Đường dẫn đầu ra đã tồn tại: {target}. Hãy dùng run_id hoặc đường dẫn mới."
+            )
+
+    # Xác minh toàn vẹn manifest, common.csv và dataset_identity TRƯỚC khi chạy OCR
+    local_identity, test_rows, common_rows = _verify_full_dataset_binding(manifest, cfg)
+
+    output.parent.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, str]] = []
     errors: list[str] = []
 
@@ -107,7 +159,7 @@ def evaluate(
 
         try:
             img_path = resolve_image(rel_path)
-            pred, duration_ms = recognize(img_path, cfg)
+            pred, duration_ms = recognize_with_timing(img_path, cfg)
             if pred == "":
                 status = "blank"
                 correct = "0"
@@ -141,43 +193,65 @@ def evaluate(
                 }
             )
 
-    # Ghi tạm và kiểm tra lại bằng Common Module (read_machine & validate_table)
-    tmp_output = output.with_suffix(".csv.tmp")
-    with tmp_output.open("w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=EXPECTED_HEADER)
-        writer.writeheader()
-        writer.writerows(results)
+    # Ghi tạm và rollback toàn bộ nếu validation hoặc công bố kết quả thất bại
+    tmp_csv = output.with_suffix(".csv.tmp")
+    tmp_meta = metadata_path.with_suffix(".json.tmp")
+    tmp_err = error_log_path.with_suffix(".log.tmp")
+    published: list[Path] = []
 
-    with tmp_output.open("r", encoding="utf-8", newline="") as f:
-        parsed = read_machine(f, "OCR", test_rows)
-    validate_table(parsed, "machine", manifest=test_rows, common=common_rows)
+    try:
+        with tmp_csv.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=EXPECTED_HEADER)
+            writer.writeheader()
+            writer.writerows(results)
 
-    tmp_output.replace(output)
+        with tmp_csv.open("r", encoding="utf-8", newline="") as f:
+            parsed = read_machine(f, "OCR", test_rows)
+        validate_table(parsed, "machine", manifest=test_rows, common=common_rows)
 
-    if errors:
-        error_log_path.write_text("\n".join(errors) + "\n", encoding="utf-8")
+        tess_cmd = _resolve_tesseract_cmd(cfg)
+        tess_ver = subprocess.check_output([tess_cmd, "--version"], text=True).splitlines()[0]
 
-    # Lấy phiên bản Tesseract thực tế
-    tess_cmd = _resolve_tesseract_cmd(cfg)
-    tess_ver = subprocess.check_output([tess_cmd, "--version"], text=True).splitlines()[0]
+        metadata = {
+            "dataset_identity": local_identity,
+            "manifest_sha256": _sha256_file(manifest),
+            "common_sha256": _sha256_file(manifest.parent / "common.csv"),
+            "method": "OCR",
+            "run_id": run_id,
+            "total_rows": len(results),
+            "technical_errors": len(errors),
+            "results_csv_sha256": _sha256_file(tmp_csv),
+            "ocr_config": cfg,
+            "timing_note": "Đo bằng time.perf_counter() sau giải mã PNG vào bộ nhớ, trước chuyển ảnh xám và tiền xử lý (bao gồm thời gian gọi tiến trình con Tesseract).",
+            "environment": {
+                "python": platform.python_version(),
+                "tesseract": tess_ver,
+                "pytesseract": pytesseract.__version__,
+                "os": platform.platform(),
+            },
+        }
+        tmp_meta.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    metadata = {
-        "dataset_identity": local_identity,
-        "method": "OCR",
-        "run_id": run_id,
-        "total_rows": len(results),
-        "technical_errors": len(errors),
-        "results_csv_sha256": _sha256_file(output),
-        "ocr_config": cfg,
-        "timing_note": "Đo bằng time.perf_counter() sau giải mã PNG vào bộ nhớ, trước chuyển ảnh xám và tiền xử lý (bao gồm thời gian gọi tiến trình con Tesseract).",
-        "environment": {
-            "python": platform.python_version(),
-            "tesseract": tess_ver,
-            "pytesseract": pytesseract.__version__,
-            "os": platform.platform(),
-        },
-    }
-    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+        if errors:
+            tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
+
+        # Công bố nguyên tử & theo dõi để rollback nếu có lỗi
+        tmp_csv.replace(output)
+        published.append(output)
+        tmp_meta.replace(metadata_path)
+        published.append(metadata_path)
+        if errors:
+            tmp_err.replace(error_log_path)
+            published.append(error_log_path)
+    except Exception:
+        for p in published:
+            if p.exists():
+                p.unlink(missing_ok=True)
+        for p in (tmp_csv, tmp_meta, tmp_err):
+            if p.exists():
+                p.unlink(missing_ok=True)
+        raise
+
     return output
 
 

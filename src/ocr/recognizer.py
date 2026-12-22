@@ -22,26 +22,28 @@ def _resolve_tesseract_cmd(config: dict[str, Any] | None = None) -> str:
     found = shutil.which("tesseract")
     if found:
         return found
-    raise FileNotFoundError("Không tìm thấy Tesseract trong PATH hoặc cấu hình TESSERACT_CMD/tesseract_cmd.")
+    raise FileNotFoundError(
+        "Không tìm thấy Tesseract trong PATH hoặc cấu hình TESSERACT_CMD/tesseract_cmd."
+    )
 
 
-def recognize(
-    image_input: str | Path | Image.Image,
+def recognize_with_timing(
+    image: str | Path | Image.Image,
     config: dict[str, Any] | None = None,
 ) -> tuple[str, float]:
-    """Nhận dạng CAPTCHA và trả về (chuỗi_đã_chuẩn_hóa, duration_ms).
+    """Nhận dạng CAPTCHA và trả về (prediction, duration_ms).
 
-    Thời gian được đo bằng time.perf_counter() sau khi đã giải mã PNG vào bộ nhớ,
-    nhưng TRƯỚC bước chuyển ảnh xám và tiền xử lý (bao gồm cả thời gian gọi tiến trình Tesseract).
+    Đo bằng time.perf_counter() sau khi đã giải mã PNG vào bộ nhớ,
+    nhưng TRƯỚC bước chuyển ảnh xám và tiền xử lý (bao gồm thời gian gọi Tesseract).
     """
     cfg = config or {}
     cmd = _resolve_tesseract_cmd(cfg)
     pytesseract.pytesseract.tesseract_cmd = cmd
 
-    if isinstance(image_input, Image.Image):
-        img = image_input
+    if isinstance(image, Image.Image):
+        img = image
     else:
-        path = Path(image_input)
+        path = Path(image)
         if not path.is_file():
             raise FileNotFoundError(f"Không tìm thấy ảnh: {path}")
         try:
@@ -57,11 +59,18 @@ def recognize(
     whitelist = str(cfg.get("char_whitelist", "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"))
     tess_config = f"--oem {oem} --psm {psm} -c tessedit_char_whitelist={whitelist}"
 
-    # Bắt đầu đo sau khi giải mã PNG vào bộ nhớ, trước chuyển ảnh xám/tiền xử lý
     t0 = time.perf_counter()
     gray = img.convert("L")
     raw_text = pytesseract.image_to_string(gray, lang=lang, config=tess_config)
     duration_ms = (time.perf_counter() - t0) * 1000.0
 
-    prediction = raw_text.strip().upper()
-    return prediction, duration_ms
+    return raw_text.strip().upper(), duration_ms
+
+
+def recognize(
+    image: str | Path | Image.Image,
+    config: dict[str, Any] | None = None,
+) -> str:
+    """Interface chuẩn theo TEAM-REVIEW-02: recognize(image, config) -> str."""
+    prediction, _ = recognize_with_timing(image, config)
+    return prediction

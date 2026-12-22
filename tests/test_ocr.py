@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
+from src.ocr.evaluator import evaluate
 from src.ocr.recognizer import recognize
 
 EXPECTED_HEADER = [
@@ -24,13 +25,13 @@ EXPECTED_HEADER = [
 @pytest.mark.parametrize(
     "mock_output,expected_pred",
     [
-        (" ab34k \n", "AB34K"),   # đúng/chuẩn hóa
-        ("   \n", ""),            # blank
-        ("AB3", "AB3"),           # sai độ dài
+        (" ab34k \n", "AB34K"),
+        ("   \n", ""),
+        ("AB3", "AB3"),
     ],
 )
 def test_fixture_recognize_outputs(tmp_path: Path, mock_output: str, expected_pred: str):
-    """Unit test nhanh bằng fixture không phụ thuộc bộ dữ liệu thật."""
+    """Unit test nhanh bằng fixture kiểm tra interface recognize(image, config) -> str."""
     img_path = tmp_path / "sample.png"
     Image.new("RGB", (120, 40), color="white").save(img_path)
 
@@ -38,10 +39,47 @@ def test_fixture_recognize_outputs(tmp_path: Path, mock_output: str, expected_pr
         patch("src.ocr.recognizer._resolve_tesseract_cmd", return_value="tesseract"),
         patch("src.ocr.recognizer.pytesseract.image_to_string", return_value=mock_output),
     ):
-        pred, duration_ms = recognize(img_path, {"lang": "eng", "oem": 3, "psm": 7})
+        pred = recognize(img_path, {"lang": "eng", "oem": 3, "psm": 7})
 
+    assert isinstance(pred, str)
     assert pred == expected_pred
-    assert duration_ms >= 0
+
+
+def test_regression_reject_smoke_manifest_masquerading_as_full(tmp_path: Path):
+    """Regression test: chặn lỗi smoke manifest sửa split=test, thiếu common.csv nhưng mang identity full."""
+    fake_dir = tmp_path / "fake_smoke"
+    fake_dir.mkdir()
+    fake_img = fake_dir / "S00001_Low.png"
+    Image.new("RGB", (120, 40), color="white").save(fake_img)
+
+    fake_manifest = fake_dir / "manifest.csv"
+    with fake_manifest.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(
+            f, fieldnames=["sample_id", "level", "split", "label", "image_path"]
+        )
+        writer.writeheader()
+        writer.writerow(
+            {
+                "sample_id": "S00001_Low",
+                "level": "Low",
+                "split": "test",
+                "label": "AB34K",
+                "image_path": str(fake_img),
+            }
+        )
+
+    out_csv = tmp_path / "out" / "results.csv"
+    fake_identity = {
+        "dataset_version": "full-fake",
+        "manifest": "0" * 64,
+        "common": "1" * 64,
+    }
+    with patch("src.ocr.evaluator.dataset_identity", return_value=fake_identity):
+        with pytest.raises(ValueError, match="common.csv|SHA-256"):
+            evaluate(fake_manifest, {"profile": "full"}, "run_fake", out_csv)
+
+    assert not out_csv.exists()
+    assert not out_csv.with_name("results.metadata.json").exists()
 
 
 def test_tc07(tmp_path: Path):
@@ -65,13 +103,19 @@ def test_fixture_engine_error(tmp_path: Path):
     """Kiểm tra lỗi engine khi không tìm thấy Tesseract."""
     img_path = tmp_path / "sample.png"
     Image.new("RGB", (120, 40), color="white").save(img_path)
-    with patch("src.ocr.recognizer._resolve_tesseract_cmd", side_effect=FileNotFoundError("no tesseract")):
+    with patch(
+        "src.ocr.recognizer._resolve_tesseract_cmd",
+        side_effect=FileNotFoundError("no tesseract"),
+    ):
         with pytest.raises(FileNotFoundError):
             recognize(img_path)
 
 
 @pytest.mark.skipif(
-    not (Path("evidence/ocr/results.csv").is_file() and Path("data/captchas/manifest.csv").is_file()),
+    not (
+        Path("evidence/ocr/results.csv").is_file()
+        and Path("data/captchas/manifest.csv").is_file()
+    ),
     reason="Cần dữ liệu thật data/captchas/manifest.csv và evidence/ocr/results.csv",
 )
 def test_tc06():

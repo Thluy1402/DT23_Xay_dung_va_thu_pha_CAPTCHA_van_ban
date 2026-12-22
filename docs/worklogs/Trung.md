@@ -1,31 +1,38 @@
-# Nhật ký công việc · Trung
+# Worklog – Trung (Module OCR)
 
-- **Vai trò:** OCR Developer
-- **Nhánh Git:** `feature/trung-ocr`
-- **Trạng thái:** COMPLETED (`T01` – `T04`)
+- **Dự án:** `DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban`
+- **Nhánh:** `feature/trung-ocr`
+- **Phạm vi phụ trách:** `config/ocr.json`, `src/ocr/recognizer.py`, `src/ocr/evaluator.py`, `tests/test_ocr.py`, `evidence/ocr/`, `docs/report/04_ocr.md`, `docs/worklogs/Trung.md`, `docs/TEST_PLAN.md`.
 
-## Tiến độ đã thực hiện
-- **T01 (Môi trường & lý thuyết):**
-  - Cài Git, tạo nhánh `feature/trung-ocr` từ `develop`.
-  - Tạo `.venv` Python 3.11.9, cài `torch==2.12.1+cpu` và `requirements.txt` (`pip check` đạt).
-  - Xác minh Tesseract-OCR `v5.5.3.20260724` (có `eng`, `osd`) và chạy `scripts/check_environment.py`.
-  - Cập nhật `config/ocr.json` và bản thảo `docs/report/02_theory_threat_model.md`.
-- **T02 (Hàm recognize & unit test):**
-  - Hoàn thiện `src/ocr/recognizer.py` (hàm `recognize`) xử lý thiếu ảnh (`FileNotFoundError`) và ảnh hỏng (`ValueError`).
-  - Viết và chạy `tests/test_ocr.py`: `test_tc07 PASSED`, `test_tc08 PASSED`.
-- **T03 (Sinh dữ liệu L03 & đo thật 1.500 ảnh test):**
-  - Tự sinh bộ dữ liệu chính thức `L03 Full PA1-v1` bằng `src.generator.dataset_builder --profile full` và xác thực `--verify`.
-  - Đối chiếu khớp 100% với `evidence/generator/approved/L03/checksums.json`:
-    - `dataset_version`: `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
-    - `manifest_sha256`: `a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998`
-    - `common_sha256`: `1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae`
-  - Chạy `src.ocr.evaluator` đo đủ 1.500 ảnh test (500 ảnh/mức), xuất `evidence/ocr/results.csv` (`run_id: ocr_20261222_215500`, `results_sha256: fbb62c45f6551e7d39c40c4bd964b60be26afa9ae099c04688448e5cc7da1af1`, `technical_error = 0`) và `evidence/ocr/metadata.json`.
-  - Kết quả đo theo mức:
-    - **Low:** `193/500` đúng (**38.60%**), `blank: 14`, `mean: 98.68 ms`, `median: 93.79 ms`.
-    - **Medium:** `75/500` đúng (**15.00%**), `blank: 51`, `mean: 95.62 ms`, `median: 93.61 ms`.
-    - **High:** `18/500` đúng (**3.60%**), `blank: 281`, `mean: 93.50 ms`, `median: 91.72 ms`.
-- **T04 (Kiểm thử tích hợp & hoàn thiện báo cáo):**
-  - Mở khóa và hoàn thiện `test_tc06` trong `tests/test_ocr.py`.
-  - Chạy `pytest -v tests/test_ocr.py`: đạt **3/3 PASSED** (`TC06`, `TC07`, `TC08` trong `0.64s`), lưu log tại `evidence/tests/ocr_pytest.txt`.
-  - Hoàn thiện báo cáo `docs/report/04_ocr.md` (đầy đủ số liệu, nhận xét và phân tích giới hạn OCR).
-  - Bàn giao riêng `evidence/ocr/results.csv` và `evidence/ocr/metadata.json` cho Lũy & Quân (không đưa toàn bộ dự đoán hay đáp án `common.csv` lên GitHub công khai).
+## Lịch sử công việc
+
+### 1. Giai đoạn L03 – Thực nghiệm ban đầu (`a6e9a3f`)
+- Tự sinh bộ dữ liệu `profile: full` cục bộ và đối chiếu khớp 100% SHA-256 với `evidence/generator/approved/L03/checksums.json`.
+- Chạy đánh giá đủ 1.500 ảnh test (0 lỗi kỹ thuật): Low **38.60%** (193/500), Medium **15.00%** (75/500), High **3.60%** (18/500), tổng **19.07%** (286/1500).
+- Lưu giữ làm minh chứng lịch sử (`results_a6e9a3f.csv`, `metadata_a6e9a3f.json`).
+
+### 2. Khắc phục review commit `a6e9a3f` (`ocr_20261222_v2`)
+- Đồng bộ an toàn nhánh `feature/trung-ocr` với `origin/develop` (không xung đột).
+- Tích hợp 5 hàm Common Module: `dataset_identity`, `require_same_dataset`, `resolve_image`, `read_machine`, `validate_table`.
+- Bỏ hardcode đường dẫn Tesseract trong `config/ocr.json`, hỗ trợ dò qua `TESSERACT_CMD`, config cục bộ hoặc `PATH`.
+- Đo thời gian bằng `time.perf_counter()` sau giải mã PNG vào bộ nhớ, trước chuyển ảnh xám và tiền xử lý.
+- Tự động xuất `results.metadata.json` đi kèm CSV và log lỗi kỹ thuật.
+- Sửa nhận xét báo cáo `04_ocr.md` (bỏ "độ nghiêng ký tự", chỉ ghi đường nhiễu và chấm nhiễu).
+- Chạy kiểm thử đạt **7/7 PASSED** (`1.72s`), lưu `evidence/tests/ocr_pytest_v2.txt` và `results.csv` / `results.metadata.json` làm minh chứng lịch sử (`results_csv_sha256`: `641ed13cbdfe0e0275b2d8c30f4279f676bb819bc245ac5d87e090751f840c1a`).
+
+### 3. Khắc phục blocker `TEAM-REVIEW-02` (`ocr_20261222_v3`)
+- **Ràng buộc dữ liệu chặt chẽ:** Kiểm tra SHA-256 thực tế của cả `manifest.csv` và `common.csv` đối chiếu với `dataset_identity("full")` và `L03/checksums.json`, đủ 1.500 ID test và 15 mẫu Common Set trước khi chạy. Chặn hoàn toàn lỗi smoke manifest sửa `split=test` giả danh `full`.
+- **Giữ đúng interface:**
+  - `recognize(image, config) -> str` (tách riêng helper `recognize_with_timing` dùng nội bộ cho evaluator).
+  - `evaluate(manifest, config, run_id, output) -> Path`.
+- **An toàn đầu ra & rollback:** Kiểm tra trước cả 3 đường dẫn `CSV`, `metadata.json`, `errors.log` để không ghi đè kết quả cũ; ghi tạm và rollback toàn bộ nếu validation hoặc công bố lỗi.
+- **Bổ sung regression test:** Thêm `test_regression_reject_smoke_manifest_masquerading_as_full` vào `tests/test_ocr.py`.
+- **Kết quả kiểm thử:** **8/8 PASSED** trong `1.17s` (`evidence/tests/ocr_pytest_v3.txt`).
+- **Kết quả Full Evaluation mới:**
+  - `run_id`: `ocr_20261222_v3`
+  - `results_csv_sha256`: `43c927d71ef284e6634759e9f248140ace68353aaa262b5a25b718a49a522667`
+  - Low: 193/500 (38.60%), Medium: 75/500 (15.00%), High: 18/500 (3.60%), tổng: 286/1500 (19.07%), 0 lỗi kỹ thuật.
+  - File minh chứng gửi riêng cho Lũy & Quân: `evidence/ocr/results_v3.csv`, `evidence/ocr/results_v3.metadata.json`, `evidence/tests/ocr_pytest_v3.txt`.
+
+## Trạng thái bàn giao
+- Đã hoàn tất sửa code, test, tài liệu và đẩy lên `origin/feature/trung-ocr`, sẵn sàng tạo/cập nhật PR vào `develop` để Lũy review và nghiệm thu.
