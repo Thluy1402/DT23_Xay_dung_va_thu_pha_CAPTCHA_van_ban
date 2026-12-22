@@ -3,8 +3,8 @@ Assigned owner: Lũy
 Responsibility: Kiểm thử generator
 Input: fixture nội bộ
 Output: kết quả pytest
-Development status: L02 smoke, TC05 partial
-AI assistance: Codex generated INIT01 under Lũy's direction. Codex implemented L02 tests.
+Development status: L02 smoke, L04A TC05
+AI assistance: Codex generated INIT01 under Lũy's direction. Codex implemented L02 and L04A tests.
 """
 
 import csv
@@ -208,7 +208,27 @@ def test_smoke_reproducible(config, tmp_path, monkeypatch):
     assert snapshots[0] == snapshots[1]
 
 
-@pytest.mark.skip(reason="TC05 còn kiểm tra dữ liệu sai và khóa bảng kết quả")
-def test_tc05():
-    """TODO: Ảnh và nhãn."""
-    raise NotImplementedError
+def test_tc05(config, tmp_path, monkeypatch):
+    """Verify actual smoke rows and synthetic machine keys without running recognizers."""
+    from src.common.contracts import validate_table
+    from src.common.utils import resolve_image, dataset_identity
+
+    monkeypatch.chdir(tmp_path)
+    Path("config").mkdir()
+    Path("config/captcha.json").write_bytes(CONFIG.read_bytes())
+    manifest, common = build_dataset(config, "smoke", ROOT)
+    assert dataset_identity("smoke")["profile"] == "smoke"
+    with manifest.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    with common.open(encoding="utf-8", newline="") as stream:
+        selection = list(csv.DictReader(stream))
+    validate_table(selection, "common", rows)
+    for row in rows:
+        assert resolve_image(row["image_path"]).is_file()
+    sample = next(r for r in rows if r["split"] == "test")
+    fixture = dict(run_id="fixture", method="OCR", sample_id=sample["sample_id"],
+                   level=sample["level"], prediction="", status="blank", correct="0", duration_ms="0")
+    validate_table([fixture, dict(fixture, method="CNN"), dict(fixture, run_id="other")],
+                   "machine", rows)
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_table([fixture, fixture.copy()], "machine", rows)

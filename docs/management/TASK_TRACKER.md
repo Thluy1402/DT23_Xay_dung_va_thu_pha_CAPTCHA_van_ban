@@ -8,8 +8,8 @@ INIT01–INIT04, ENV01 trên máy Lũy và GIT01 đã được chấp thuận. 1
 |---|---|---|---|---|---|---|---|---|---|---|
 |INIT01|Lũy|Khung được duyệt tại INIT03|P0|Ngày 01|-|Yêu cầu ĐT23|Dựng khung, đối chiếu cây và chạy main|README.md, docs/, scripts/|Khung và hướng dẫn|Lũy nghiệm thu sau kiểm tra cú pháp và phân công|
 |L01|Lũy|PR #1 đã merge vào develop · e57fcc9|P0|Ngày 03|INIT01|Yêu cầu ba mức|Duyệt schema, khóa, seed, tài nguyên và quy mô cùng nhóm|config/captcha.json, src/common/, docs/DATA_CONTRACT.md|Hợp đồng v1|Bốn người xác nhận header, khóa, hai phạm vi và ms trong PR|
-|L02|Lũy|PENDING_TEAM_REVIEW · tương thích trên ba máy PENDING|P0|Ngày 06|L01|Cấu hình đã duyệt|Sinh ba mức và bàn giao bộ smoke riêng ngày 06|src/generator/, tests/test_generator.py, data/captchas/|Generator và smoke|TC01–04 đạt, 50 nguồn × 3, ba bên đọc được|
-|L03|Lũy|NOT_STARTED|P0|Ngày 09|L02|Ảnh lab|Khóa manifest, common.csv, phiên bản và checksum trước đo|src/generator/dataset_builder.py, data/captchas/|Ảnh, manifest và 15 ID|TC05 đạt, không giao nguồn, đủ 5 ID test mỗi mức|
+|L02|Lũy|MERGED · PR #2 · tương thích trên ba máy PENDING|P0|Ngày 06|L01|Cấu hình đã duyệt|Sinh ba mức và bàn giao bộ smoke riêng ngày 06|src/generator/, tests/test_generator.py, data/captchas/|Generator và smoke|TC01–04 đạt, 50 nguồn × 3, ba bên đọc được|
+|L03|Lũy|PA1-v1 đã nghiệm thu · PR #3 đã merge · TC05 PASS tại L04A|P0|Ngày 09|L02|Ảnh lab|Khóa manifest, common.csv, phiên bản và checksum trước đo|src/generator/dataset_builder.py, data/captchas/|Ảnh, manifest và 15 ID|TC05 đạt, không giao nguồn, đủ 5 ID test mỗi mức|
 |L04|Lũy|Chưa bắt đầu|P0|Ngày 13|L03,T02,A02,Q02|API đã review|Nối API đã duyệt bằng smoke, kiểm đường dẫn và import|main.py, requirements.txt, tests/test_integration.py|Bản develop thử|Đọc đúng schema, không chạy khi import. Đo đầy đủ tại L05|
 |L05|Lũy|Chưa bắt đầu|P0|Ngày 17|L04,T03,A04,Q04|Ba bảng đo|Chạy TC16, so log và trả lỗi cho chủ module|tests/test_integration.py, evidence/tests/|Biên bản tích hợp|Có kết quả thật TC01–16 và xử lý lỗi chặn|
 |L06|Lũy|Chưa bắt đầu|P0|Ngày 19|L05,T04,A05,Q05|Bản đã duyệt|Ghép chương đã duyệt, kiểm Git, giải nén và chạy lại|docs/report/ (tổng hợp), README.txt, scripts/check_submission.py|NhomXX_DT23.zip|Đủ checklist, XX đúng số nhóm|
@@ -48,8 +48,12 @@ Bảng theo dõi 7 mục cho mỗi người, tổng cộng 21 mục. PENDING ngh
 - [ ] Ba người tự chạy hướng dẫn, gửi SHA và kết quả từng máy đã lọc. Xử lý sai lệch trước khi xác nhận.
 - [ ] Bốn người ghi kết luận về header, khóa, Full/Common và ms tại PR. Lũy kiểm tra có review độc lập, lỗi chặn đã được xử lý, SHA mới nhất đã được xem lại và không xung đột.
 - [ ] Lũy quyết định merge riêng. Sau khi PR đã merge và có thông báo, ba người tự đồng bộ develop, tạo đúng nhánh và báo tên nhánh, SHA gốc. Không yêu cầu tạo nhánh trước merge.
-- [ ] Lũy nghiệm thu và giao việc riêng theo [kế hoạch](../PROJECT_PLAN.md). L02 cần L01, A01 và Q01 cần INIT01 cùng L01. T01 phụ thuộc INIT01, có thể kiểm tra engine khi chuẩn bị máy. Lũy đã cho phép riêng L02.
+- [ ] Lũy nghiệm thu và giao việc riêng theo [kế hoạch](../PROJECT_PLAN.md). L02 cần L01, A01 và Q01 cần INIT01 cùng L01. T01 phụ thuộc INIT01, có thể kiểm tra engine khi chuẩn bị máy. Lũy đã cho phép L03. PR #2 đã merge trước review của ba thành viên. Không suy ra trạng thái máy cá nhân.
 
 ## CLEAN01 · NOT_STARTED
 
 Chỉ dọn dẹp cuối dự án sau khi tích hợp và kiểm thử hoàn chỉnh, có phê duyệt riêng của Lũy.
+
+L04A · Lũy · Common đã nghiệm thu ở mức báo cáo. TC05 PASS theo mục B. Không khởi động L04B hoặc tích hợp hệ thống. Minh chứng tại evidence/tests/L04A/.
+
+L04A-REVIEW · Lũy đã duyệt báo cáo, chờ review mã trên PR. TC05 PASS. Giữ nguyên PA1-v1, chưa khởi động tích hợp.

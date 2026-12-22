@@ -79,3 +79,15 @@ Mỗi bảng nhóm theo method và level. Báo số dự kiến, số hợp lệ
 Header tối thiểu cho cả hai bảng tổng hợp — method,level,expected,valid,correct,wrong,blank,missing,technical_errors,excluded,accuracy_pct,error_pct,mean_ms,median_ms. Khóa (method, level) trong từng bảng của lần báo cáo. wrong chỉ đếm answered sai, blank tính riêng. Ghi số rút lui tổng hợp và lý do loại trong biên bản, không nhân theo mức. Tránh đếm đôi lỗi thử lại bằng cách đối soát mỗi vị trí dự kiến với trạng thái cuối, ghi các lần thử lỗi riêng trong log.
 
 Đối soát theo vị trí dự kiến (máy theo mẫu, người theo phiên và mẫu). Một lượt hợp lệ thay thế lỗi thử trước, nếu chỉ có lỗi kỹ thuật thì tính một lỗi. Dòng sai bị cách ly chỉ tính excluded khi xác định được vị trí chưa có kết quả khác. Vị trí không có dòng là missing. Dòng lạ ngoài danh sách ghi riêng. Kiểm expected = valid + technical_errors + excluded + missing và valid = correct + wrong + blank trước khi công bố.
+
+## Phạm vi định danh và chính sách PA1
+
+Schema giữ 1.0.0. Metadata full ghi `generation_policy_version` là `PA1-v1`. Smoke L02 giữ nguyên. Từ Random(42), dùng choices theo alphabet đã khóa, mỗi lần 5 ký tự. Giữ lần xuất hiện đầu tiên của mỗi nhãn. 50 nhãn đầu thuộc smoke, 5.000 nhãn kế tiếp thuộc full theo thứ tự source_id. Không đọc thư mục smoke để sinh full. Kiểm riêng giao nhãn và SHA-256 của pixel RGB giải mã, cả hai phải bằng 0.
+
+Phạm vi của source_id và sample_id là cặp (profile, dataset_version). Khi ghép bảng phải xác nhận cùng cặp này từ metadata của lần chạy trước khi nối theo ID. Không thêm cột CSV. Chia nguồn và lấy Common Set bằng hai luồng riêng như trước. Cùng danh sách ID có thể trỏ tới ảnh khác sau khi thay phiên bản. Không lấy hash common.csv làm định danh bộ ảnh hoặc chọn lại theo kết quả đo.
+
+## Summary PA1 · Độ chính xác khi lưu và trình bày
+
+Quy tắc PA1 áp dụng cho bảng tổng hợp theo schema 1.0.0, độc lập với chính sách sinh ảnh PA1-v1. Giữ nguyên công thức và mẫu số đã quy định ở trên. CSV lưu tỷ lệ theo độ chính xác tính toán, dùng dấu chấm thập phân, không kèm ký hiệu % và không chủ động làm tròn đến hai chữ số. Khi mẫu số bằng 0, ghi CHƯA ĐO.
+
+Ví dụ với correct = 2 và valid = 3, lưu accuracy_pct là `66.66666666666667`. Chỉ khi trình bày trên báo cáo, slide, UI hoặc biểu đồ mới làm tròn đến hai chữ số thập phân và hiển thị `66.67%`. Khi gộp các nhóm cùng phạm vi, cộng số lượng gốc tương ứng rồi tính lại từng tỷ lệ. Không lấy trung bình đơn giản các tỷ lệ đã làm tròn.

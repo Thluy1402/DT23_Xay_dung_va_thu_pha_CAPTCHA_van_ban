@@ -74,3 +74,17 @@ Kiểm tra Git thực tế với 30 đường dẫn cần loại trừ và 9 t�
 22/12/2026 · Review L02 · Codex kiểm tra theo yêu cầu Lũy. MEDIUM — lỗi ghi để lại smoke dở. LOW — kích thước và độ dài nhận số thực, trạng thái TC trong sổ tay cũ. Đã sửa và kiểm lại. Pytest từ 11 đạt lên 17 đạt, 12 bỏ qua. Clone tạm kèm thay đổi L02, dùng môi trường hiện có, 152 tệp dữ liệu trùng, metadata chỉ khác băm mã nguồn. Giữ nguyên bộ gốc. main.py vẫn in INIT01, chờ phê duyệt riêng.
 
 22/12/2026 · L02-R04 · Lũy duyệt sửa hiển thị main.py. Generator báo SMOKE_READY, common và tích hợp vẫn NOT_IMPLEMENTED. Hai bản sao minh chứng được duyệt để chia sẻ. Chờ từng thành viên xác nhận tương thích.
+
+22/12/2026 · L03 · PR #2 đã merge tại 95bb4ec trước review nhóm. Sau khi khôi phục, test_dataset.py còn nguyên. Đã mở rộng builder và chạy toàn bộ pytest với DT23_FULL_TEST=1, 32 đạt, 12 bỏ qua. Full có 5.000 nguồn, 15.000 ảnh, common 5 mỗi mức. Tái tạo cục bộ độc lập khớp 15.002 tệp dữ liệu và 1 metadata, tổng 15.003 tệp. Smoke giữ nguyên. Chưa đối chiếu trên máy khác. TC05 còn phần khóa bảng máy.
+
+22/12/2026 · Review L03 · Chưa duyệt đánh giá chính thức. 150 ảnh smoke có trong full, gồm 120 train, 9 validation và 21 test. Common không giao smoke. Đề xuất loại nhãn smoke khỏi luồng full và kiểm trùng pixel độc lập, chờ Lũy. Giữ nguyên builder và dữ liệu. Trong thư mục tạm, hai tiến trình tranh khóa bị chặn đúng, khóa tồn đọng ngăn dùng bộ dở. Lỗi kép khi rollback có thể để lại thành phần dù khóa đã giải phóng. Đổi chỗ hai PNG và tính lại metadata cục bộ có thể qua validator, dataset_version khác tham chiếu. Cần đối chiếu độc lập. Pytest nhanh trước và sau là 31 và 34 đạt, cùng 13 bỏ qua. Lần full trước review là 32 đạt, 12 bỏ qua.
+
+22/12/2026 · L03-FINAL · Lũy duyệt PA1. Codex tái hiện ba ca thất bại trước sửa. L03-V01/V02 kiểm pixel dựng lại và tham chiếu độc lập, từ chối tráo ảnh đã băm lại. L03-P01/L01 giữ khóa và dấu phục hồi khi lỗi kép, ghi PID, giờ UTC, profile. Full bf488be7 có 0 nhãn và 0 pixel digest giao smoke. Tái tạo khớp 15.003 tệp. DT23_FULL_TEST=1 đạt 38, bỏ qua 12. TC05 PARTIAL, chờ khóa bảng máy. Minh chứng cục bộ tại evidence/generator/L03-FINAL/ và evidence/tests/L03-FINAL-pytest.txt. Chờ Lũy nghiệm thu.
+
+22/12/2026 · L03-GIT · Lũy nghiệm thu L03-FINAL. Kiểm lại 15.003 tệp full, 153 tệp smoke và 15.003 tệp lịch sử. Kiểm nhanh 37 đạt, 13 bỏ qua. Không chạy lại full roundtrip. Log công bố thuộc L03-FINAL (38 đạt, 12 bỏ qua). Xác minh trên ba máy thành viên PENDING.
+
+L04A · Lũy phụ trách, Codex thực hiện. Trước sửa, Common chưa triển khai và test mới lỗi import normalize. Sau sửa, quick pytest đạt 99, bỏ qua 13 gồm symlink thiếu quyền, roundtrip full và TC06–16. Junction thoát gốc bị chặn. TC05 PASS với fixture khóa máy và đối chiếu hai profile. Chờ Lũy review.
+
+L04A-REVIEW · Codex tái hiện 3 lỗi bảng rỗng, sửa và kiểm lại. Quick pytest 121 đạt, 13 bỏ qua. TC05 PASS. Windows không cho tạo symlink, ca junction đạt. Tỷ lệ 2/3 ghi 66.67 chưa qua kiểm tra trước làm tròn. Chờ Lũy quyết định quy tắc xuất số.
+
+L04A-GIT · Lũy duyệt báo cáo và Summary PA1. Common 84 đạt, 1 bỏ qua. Quick pytest 122 đạt, 13 bỏ qua gồm symlink, full roundtrip và TC06–16. TC05 PASS. Đã xác minh lại full, smoke và lịch sử, không sinh lại full. Kết quả trước sửa bảng rỗng có trong review.json ở dạng tổng kết, không có log thô riêng. Chờ review mã trên PR.

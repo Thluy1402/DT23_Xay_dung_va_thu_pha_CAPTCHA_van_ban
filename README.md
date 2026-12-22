@@ -2,7 +2,7 @@
 
 **An toàn Thông tin · 31221010** · [Repository GitHub](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban)
 
-> Bộ khung chạy được với Python 3.11. Đã có generator cho bộ thử smoke. Nhận dạng, khảo sát và thống kê đang ở giai đoạn thiết kế. Chưa có kết quả thực nghiệm.
+> Bộ khung chạy được với Python 3.11. Generator hỗ trợ smoke và full. Nhận dạng, khảo sát và thống kê đang ở giai đoạn thiết kế. Chưa có kết quả thực nghiệm.
 
 [Chạy bộ khung](#run) · [Kiểm thử](#tests) · [Phân công](#team) · [Tài liệu](#docs)
 
@@ -157,7 +157,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
             .gitkeep – [Quân] Giữ thư mục evidence/screenshots
         tests/
             .gitkeep – [Lũy] Giữ thư mục evidence/tests
-    main.py – [Lũy] Hiển thị trạng thái L02
+    main.py – [Lũy] Hiển thị trạng thái L04A
     models/
         .gitkeep – [Trâm] Giữ thư mục models
     requirements.txt – [Lũy] Phiên bản Python trực tiếp và gián tiếp
@@ -201,6 +201,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
                 __init__.py – [Quân] Khai báo gói ui/pages
     tests/
         test_cnn.py – [Trâm] Kiểm thử cnn
+        test_dataset.py – [Lũy] Kiểm tra dữ liệu và công bố an toàn
         test_generator.py – [Lũy] Kiểm thử generator
         test_integration.py – [Lũy] Kiểm thử integration
         test_metrics.py – [Quân] Kiểm thử metrics
@@ -316,7 +317,7 @@ Lịch tính theo ngày tương đối. Xem [kế hoạch ba tuần](docs/PROJEC
 
 ## Trạng thái dự án
 
-Bộ khung đã được duyệt về kỹ thuật. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị trạng thái L02 và lệnh sinh smoke. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). Sau review L02 có 17 ca pytest đạt và 12 bỏ qua, gồm phần còn lại của TC05. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
+L03 đã sinh và kiểm tra [bộ full 15.000 ảnh](data/README.md) cục bộ. Dùng `python -m src.generator.dataset_builder --profile full --verify` để kiểm tra bộ đã có. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị trạng thái L04A và lệnh kiểm tra. Full PA1-v1 loại 50 nhãn smoke và đã được Lũy nghiệm thu. [Minh chứng train](evidence/generator/approved/L03/L03-train.png) · [Kiểm thử L03-FINAL](evidence/tests/approved/L03-FINAL-pytest.txt). Chưa dùng để đánh giá chính thức. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). L04A đã kiểm khóa bảng máy bằng dữ liệu tổng hợp, TC05 PASS. main.py hiển thị Common đã triển khai, Integration chưa triển khai. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
 
 <a id="docs"></a>
 

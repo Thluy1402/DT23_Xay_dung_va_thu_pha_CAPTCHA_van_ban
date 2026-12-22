@@ -183,6 +183,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
                 __init__.py – [Quân] Khai báo gói ui/pages
     tests/
         test_cnn.py – [Trâm] Kiểm thử cnn
+        test_dataset.py – [Lũy] Kiểm tra dữ liệu và công bố an toàn
         test_generator.py – [Lũy] Kiểm thử generator
         test_integration.py – [Lũy] Kiểm thử integration
         test_metrics.py – [Quân] Kiểm thử metrics

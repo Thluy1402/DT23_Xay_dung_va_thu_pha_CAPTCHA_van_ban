@@ -1,6 +1,6 @@
 # Kiến trúc L01 · hợp đồng 1.0.0
 
-Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. L02 triển khai ba API generator cho smoke. Các API còn lại ném NotImplementedError. Không chạy nghiệp vụ khi import.
+Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. L03 giữ ba API generator, hỗ trợ smoke và full cùng kiểm tra dữ liệu. L04A triển khai Common. Các API chuyên môn khác vẫn là khung trên nhánh này. Không chạy nghiệp vụ khi import.
 
 ```mermaid
 flowchart LR
@@ -33,6 +33,7 @@ flowchart LR
 |common/contracts.py · Lũy|`validate(record: Row, schema: str) -> Row`|Mọi bộ đọc|Kiểm một dòng theo tên schema, trả dòng hợp lệ. Bộ đọc kiểm khóa liên dòng.|ValueError|TC05, TC14|
 |common/utils.py · Lũy|`resolve_image(relative_path: str) -> Path`|OCR, CNN, survey|Giải đường dẫn tương đối tới PNG lab tồn tại trong gốc cho phép.|ValueError, FileNotFoundError|TC05, TC07|
 |generator/captcha_generator.py · Lũy|`generate(label: str, config: Config, seed: int) -> Image`|dataset_builder|Từ nhãn hợp lệ và cấu hình tạo nền 160×64 trong bộ nhớ.|ValueError|TC01, TC02, TC03, TC04|
+|generator/dataset_builder.py · Lũy|`verify_dataset(config: Config, profile: str) -> dict`|L03 và các bên nhận|Kiểm bộ đã hoàn tất, trả metadata khi hợp lệ.|ValueError, OSError|TC05|
 |generator/noise.py · Lũy|`apply_noise(image: Image, level: str, config: Config, seed: int) -> Image`|dataset_builder|Từ nền và mức hợp lệ tạo bản nhiễu mới, giữ nguyên nền.|ValueError|TC01, TC02, TC03|
 |generator/dataset_builder.py · Lũy|`build_dataset(config: Config, profile: str, root: Path) -> tuple[Path, Path]`|Lũy → OCR, CNN, survey|Dùng thư mục chưa có sản phẩm và profile đã duyệt, ghi PNG rồi trả manifest và common cùng phiên bản.|ValueError, FileExistsError|TC05, TC11|
 |ocr/recognizer.py · Trung|`recognize(image: Image, config: Config) -> str`|ocr.evaluator|Nhận ảnh lab đã giải mã và engine sẵn sàng, trả chuỗi thô kể cả rỗng.|RuntimeError|TC06|
@@ -68,3 +69,21 @@ flowchart LR
 [Hợp đồng](DATA_CONTRACT.md)
 
 Xem [các việc song song](management/INTEGRATION_PLAN.md).
+
+## L03-FINAL
+
+Builder áp dụng [PA1-v1](DATA_CONTRACT.md) trước bước render. Validator kiểm cấu trúc và đường dẫn, dựng lại RGB từ nhãn và seed cho từng mức, kiểm trùng pixel, metadata và đối chiếu phiên bản tham chiếu cố định. Tham chiếu dùng trình tự nhãn, split, chọn ID và tuần tự hóa riêng nhưng cùng bộ render L02. Sai khác thư viện có thể làm kiểm tra thất bại. Việc này không chứng minh bộ render đúng tuyệt đối.
+
+Khóa tạo độc quyền lưu PID, thời điểm UTC và profile. Publish di chuyển từng thành phần, metadata cuối cùng. Nếu hoàn tác lỗi, giữ khóa và ghi dấu .full.recovery. Mất điện có thể để lại khóa dù không có dấu phụ. Không đọc khi có một trong hai. Xem [phục hồi](../data/README.md).
+
+### L04A · Cách dùng Common
+
+Chạy từ gốc dự án. Trong src/common/utils.py, gọi `dataset_identity(profile)` một lần mỗi đợt, lưu năm trường định danh cùng log. Hàm gọi verify_dataset của L03 để kiểm cả provenance và pixel. Khác CRLF/LF có thể làm thay đổi băm mã nguồn. Không sửa metadata để bỏ qua lỗi. Gọi `require_same_dataset(left, right)` trước khi ghép. Từ chối bản lịch sử và fallback. Chỉ gọi resolve_image với đường dẫn lấy từ manifest đã xác minh, vì riêng đường dẫn không chứng minh phiên bản.
+
+Trong src/common/contracts.py, validate kiểm từng dòng dạng chuỗi và trả bản sao. `normalize(value)` chỉ strip rồi upper trước khi ghi. `validate_table(rows, schema, manifest, common)` kiểm các dòng hiện có, khóa, split và điểm máy. Không dùng để chứng minh đủ số dòng hoặc đúng thứ tự CSV. Dataset kiểm đầy đủ qua dataset_identity.
+
+- Trung và Trâm dùng `read_machine(stream, method, manifest)` với stream CSV UTF-8 newline rỗng, một method và một run mỗi tệp. Dùng validate_table cho tập nhiều run đã kiểm định danh. Khi lỗi, ghi tên tệp và lý do, cách ly dữ liệu, không tự bỏ dòng. Không đưa nhãn vào recognizer.
+- Quân chỉ chuyển bảng đã loại phiên rút lui theo giao thức. Dùng schema human và cấp cả manifest, common. Chấm trong bộ nhớ. Không lưu câu trả lời. Kiểm danh sách phiên và các vị trí thiếu riêng. Lỗi kỹ thuật có thể thử lại với trial_id mới. Không tạo dòng missing hay withdrawn.
+- `validate_summary(rows)` kiểm header tối thiểu theo trường, khóa, tổng số và tỷ lệ trước khi làm tròn. Không tính metrics hay suy ra phiên đã hoàn tất. Giá trị không có mẫu số ghi CHƯA ĐO.
+
+Bảng tham chiếu và báo cáo không được rỗng. validate_table kiểm các dòng được cung cấp, không xác nhận đủ số mẫu. Dùng dataset_identity để xác nhận bộ phát hành đầy đủ. Với kết quả máy hoặc Human rỗng, đối chiếu danh sách dự kiến để đếm missing. Không suy ra người tham gia đã xác nhận hoàn tất từ số dòng Human. Theo [Summary PA1](DATA_CONTRACT.md), validate_summary kiểm tỷ lệ theo độ chính xác tính toán trước khi ghi CSV. Chỉ làm tròn hai chữ số khi trình bày.
