@@ -19,7 +19,9 @@ services:
         value: "3.11.11"
       - key: DT23_PARTICIPANT_ONLY
         value: "1"
-      - key: DT23_INVITE
+      - key: DT23_OPEN
+        value: "0"
+      - key: DT23_INVITE_V2
         sync: false
       - key: DT23_EXPORT
         sync: false

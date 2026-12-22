@@ -14,10 +14,12 @@ import streamlit as st
 
 from src.common.contracts import validate_table
 from src.common.utils import dataset_identity, resolve_image, require_same_dataset
-from src.evaluation.comparison import aggregate, load_results, compare
+from src.evaluation.comparison import aggregate, load_results
 from src.survey.storage import read_table, commit_session, count_withdrawal
 from src.survey.survey_manager import score, elapsed_ms
-from src.survey.remote import database, export_page, remote_references
+from src.survey.remote import access, database, enrollment_open, export_page, remote_references
+from src.survey.ledger import local
+from src.survey.bundle import human_bundle
 
 REMOTE = bool(os.getenv('DT23_DB') or os.getenv('RENDER_SERVICE_ID'))
 
@@ -83,12 +85,11 @@ def references(profile):
 
 
 def dashboard(profile):
-    from src.evaluation.charts import plot
     import altair as alt
     import pandas as pd
     ref = references(profile)
     output = ref['output']
-    paths = {'Human': output}
+    paths = {} if profile == 'full' else {'Human': output}
     if profile == 'full':
         paths.update({m: Path('evidence')/m.lower()/'results.csv' for m in ('OCR', 'CNN')})
     results = {}
@@ -99,12 +100,32 @@ def dashboard(profile):
             st.warning(f'{method} • Thiếu {path.with_suffix(".metadata.json").as_posix()}. '
                        'Đã bỏ qua CSV chưa xác minh.')
             continue
-        results[method] = load_results(path, method, ref['identity'], ref['data'], ref['common'])
-    human = results.get('Human', [])
-    sessions = {r['session_id']: r['participant_id'] for r in human}
+        if profile == 'smoke':
+            require_same_dataset(ref['identity'], json.loads(path.with_suffix('.metadata.json').read_bytes()))
+            results[method] = read_table(path, 'human')
+            validate_table(results[method], 'human', ref['data'], ref['common'])
+        else:
+            try:
+                results[method] = load_results(path, method, ref['identity'], ref['data'], ref['common'])
+            except (ValueError, OSError, csv.Error):
+                st.warning(f'{method} • Đã bỏ qua vì không xác minh được run, checksum hoặc nội dung.')
+    if profile == 'full':
+        human, sessions, withdrawals = local('export', ref)
+        results['Human'] = human
+        batch, archive = human_bundle(ref, human, sessions, withdrawals)
+        st.download_button('Tải bản đối soát cục bộ', archive, f'human-{batch}.zip',
+                           'application/zip', on_click='ignore')
+    else:
+        human = results.get('Human', [])
+        sessions = {r['session_id']: r['participant_id'] for r in human}
+        withdrawals = 0
+    st.warning('Báo cáo sơ bộ trên máy. Chưa xác minh số người riêng biệt hoặc gộp dữ liệu Render.')
     valid = [r for r in human if r['status'] != 'technical_error']
     counts = Counter(r['session_id'] for r in valid)
     complete = sum(n == 15 for n in counts.values())
+    lost = len(set(sessions) - set(counts))
+    if lost:
+        st.error(f'{lost} phiên trong sổ không có lượt hợp lệ.')
     full, shared = aggregate(ref['data'], ref['common'], results, sessions)
     cols = st.columns(4)
     goal = CONFIG['min_participants']
@@ -112,7 +133,8 @@ def dashboard(profile):
     cols[1].metric('Lượt hợp lệ', len(valid))
     cols[2].metric('Bỏ trống', sum(r['status'] == 'blank' for r in valid))
     counter = output.with_name('withdrawals.csv')
-    cols[3].metric('Rút lui đã ghi', counter.read_text().splitlines()[1] if counter.exists() else '—')
+    cols[3].metric('Rút lui đã ghi', withdrawals if profile == 'full' else (
+        int(counter.read_text().splitlines()[1]) if counter.exists() else 0))
     if profile == 'full':
         st.progress(min(complete/goal, 1.), text=f'Mục tiêu • {goal} người khác nhau, {goal*15} lượt')
     st.caption('Số phiên không xác nhận số người khác nhau. Bảng tính cả lượt hợp lệ của phiên thiếu.')
@@ -150,43 +172,75 @@ def dashboard(profile):
     writer.writeheader()
     writer.writerows(rows)
     st.download_button('Tải bảng tổng hợp', buffer.getvalue().encode('utf-8-sig'),
-                       f'{profile}_{mode}.csv', 'text/csv')
-    if profile == 'full' and not missing and st.button('Xuất hai bảng và biểu đồ PNG'):
+                       f'preliminary_{profile}_{mode}.csv', 'text/csv')
+    if profile == 'full' and not missing and st.button('Xuất báo cáo sơ bộ'):
+        from src.evaluation.comparison import publish
         root = Path('evidence/comparison') / uuid4().hex
-        for path in compare(ref['base']/'manifest.csv', ref['base']/'common.csv',
-                            output, paths['OCR'], paths['CNN'], sessions, root):
-            plot(path, path.with_suffix('.png'))
+        publish(root, full, shared, {'status': 'preliminary'}, charts=True)
         st.success(f'Đã xuất tại {root}')
 
 
 def finish(message):
     del st.session_state.survey
+    st.session_state.pop('DT23_INVITE_V2', None)
     st.session_state.notice = message
     st.rerun()
+
+
+def handle_decision(s, n):
+    perform = database if REMOTE else local
+    pending = s.get('pending')
+    if pending:
+        st.warning('Đang đối soát. Không đóng hoặc tải lại trang.')
+        if not st.button('Kiểm tra và thử lại', type='primary'):
+            return True
+    elif st.button('Dừng và rút lui', key='withdraw'):
+        s['pending'] = 'withdraw'
+    elif n == 15:
+        st.success('Đã trả lời 15 ảnh. Sau khi xác nhận, bạn không thể rút lui.')
+        if not st.button('Xác nhận kết thúc', type='primary'):
+            return True
+        s['pending'] = 'commit'
+    else:
+        return False
+    try:
+        decision = reconcile(perform, s)
+    except (OSError, ValueError, KeyError):
+        if not pending:
+            st.rerun()
+        st.error('Chưa xác minh được trạng thái. Giữ trang này và thử lại.')
+        return True
+    if decision == 'confirmed':
+        finish('Phiên đã được lưu. Không có thao tác rút lui nào được ghi nhận.')
+    elif decision == 'withdrawn':
+        finish('Đã rút lui. Không lưu câu trả lời.')
+    return True
+
+
+def reconcile(perform, s):
+    decision = perform('status', s)
+    if decision == 'open':
+        decision = perform(s['pending'], s)
+    if decision not in ('confirmed', 'withdrawn'):
+        raise ValueError('Unknown outcome')
+    return decision
 
 
 def survey(s, received):
     n = len(s['records'])
     st.progress(n/15, text=f'Đã trả lời {n} / 15')
-    if st.button('Dừng và rút lui', key='withdraw'):
-        try:
-            if REMOTE:
-                database('withdraw')
-            else:
-                count_withdrawal(s['output'])
-        except (ValueError, OSError, IndexError):
-            finish('Đã hủy phiên. Không cập nhật được bộ đếm rút lui.')
-        finish('Đã hủy phiên. Không lưu câu trả lời hay mã phiên.')
-    if n == 15:
-        st.success('Bạn đã trả lời đủ 15 ảnh. Xác nhận để lưu các lượt ẩn danh.')
-        if st.button('Xác nhận kết thúc', type='primary'):
-            if REMOTE:
-                database('commit', s)
-            else:
-                require_same_dataset(s['identity'], release_identity(s['identity']['profile'], s['base']))
+    if s['identity']['profile'] == 'full':
+        if handle_decision(s, n):
+            return
+    else:
+        if st.button('Dừng và rút lui', key='withdraw'):
+            count_withdrawal(s['output'])
+            finish('Đã dừng chạy thử.')
+        if n == 15:
+            if st.button('Xác nhận kết thúc', type='primary'):
                 commit_session(s['output'], s['identity'], s['records'], s['data'], s['common'])
-            finish('Cảm ơn bạn! Đã lưu 15 lượt ẩn danh.')
-        return
+                finish('Đã lưu phiên thử.')
+            return
     sample = s['order'][n]
     row = s['index'][sample]
     with st.container(border=True):
@@ -214,12 +268,10 @@ def survey(s, received):
 def render() -> None:
     received = time.monotonic_ns()
     st.set_page_config(page_title='CAPTCHA Lab', page_icon='🔎', layout='wide')
-    invitation = os.environ.get('DT23_INVITE')
-    if REMOTE and not (invitation and os.getenv('DT23_DB') and os.getenv('DT23_IMAGES')):
+    if REMOTE and 'invite' in st.query_params:
+        del st.query_params['invite']
+    if REMOTE and not all(os.getenv(k) for k in ('DT23_DB','DT23_IMAGES','DT23_IMAGES_2')):
         st.error('Khảo sát chưa sẵn sàng.')
-        return
-    if invitation and st.query_params.get('invite') != invitation:
-        st.warning('Vui lòng mở đầy đủ đường dẫn trong lời mời khảo sát.')
         return
     st.markdown(STYLE, unsafe_allow_html=True)
     st.markdown("""<div class="banner"><small>ATTT &nbsp; / &nbsp; DT23</small>
@@ -234,15 +286,14 @@ def render() -> None:
     if REMOTE and st.query_params.get('export') == '1':
         export_page(st)
         return
+    if REMOTE:
+        state.pop('DT23_EXPORT', None)
     if REMOTE or os.environ.get('DT23_PARTICIPANT_ONLY') == '1':
         page, profile = 'Khảo sát', 'full'
         st.caption('Khảo sát chính thức · Mỗi người vui lòng tham gia một lần.')
         if REMOTE:
             st.info('Render lưu lượt đã xác nhận trên PostgreSQL và có thể xử lý địa chỉ IP khi kết nối. '
                     'Thời gian đo bao gồm độ trễ mạng. Chỉ nhập ký tự trong ảnh.')
-        elif invitation:
-            st.info('Kết nối qua Cloudflare. Dịch vụ trung gian có thể xử lý địa chỉ IP và dữ liệu truyền. '
-                    'Chỉ nhập ký tự trong ảnh. Thời gian đo bao gồm độ trễ mạng.')
     else:
         left, right = st.columns(2)
         page = left.radio('Không gian', ['Khảo sát', 'Thống kê'], horizontal=True)
@@ -256,8 +307,10 @@ def render() -> None:
     if page == 'Thống kê':
         dashboard(profile)
         return
-    if profile == 'full' and os.getenv('DT23_OPEN') != '1':
+    if profile == 'full' and not enrollment_open():
         st.info('Khảo sát chính thức đang tạm dừng để đối soát kết quả.')
+        return
+    if REMOTE and not access(st):
         return
     with st.container(border=True):
         st.subheader('Bạn có muốn tham gia?')
@@ -265,7 +318,7 @@ def render() -> None:
                  'Có thể bỏ trống và lượt đó được tính sai.')
         st.write('Khảo sát tự nguyện. Mỗi lượt ghi mã ngẫu nhiên, ảnh, mức nhiễu, trạng thái, '
                  'đúng/sai và thời gian. Không lưu nội dung nhập, tên hoặc thông tin liên hệ.')
-        st.caption('Quân và Lũy quản lý kết quả đến khi chấm xong. Có thể rút lui trước '
+        st.caption('Quân và Lũy giữ kết quả đến khi chấm xong, muộn nhất ngày 20/01/2027. Có thể rút lui trước '
                    'khi xác nhận. Tải lại trang sẽ mất phiên chưa chốt. Sau khi lưu không thể tìm theo tên.')
         yes, no = st.columns([2,1])
         if no.button('Từ chối', width='stretch'):
@@ -275,6 +328,10 @@ def render() -> None:
             random.SystemRandom().shuffle(s['order'])
             s.update(session_id=str(uuid4()), participant_id=str(uuid4()), trial_id=str(uuid4()),
                      records=[], start=None)
+            if profile == 'full':
+                perform = database if REMOTE else local
+                if perform('begin', s) != 'open':
+                    raise ValueError('Session unavailable')
             state.survey = s
             st.rerun()
 
@@ -282,5 +339,5 @@ def render() -> None:
 if __name__ == '__main__':
     try:
         render()
-    except (ValueError, OSError, KeyError, IndexError):
+    except (ValueError, OSError, KeyError, IndexError, csv.Error):
         st.error('Không thể xác minh hoặc ghi dữ liệu. Kiểm tra ảnh, CSV, metadata và quyền truy cập.')

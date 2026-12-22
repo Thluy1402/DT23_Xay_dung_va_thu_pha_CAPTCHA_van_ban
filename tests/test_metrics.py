@@ -59,8 +59,40 @@ def test_cnn_metadata(tmp_path, monkeypatch):
     def load(metadata):
         path.with_suffix('.metadata.json').write_text(json.dumps(metadata), encoding='utf-8')
         return comparison.load_results(path, 'CNN', identity, manifest, [])
-    assert load(meta) == load(identity)
+    assert len(load(meta)) == 1
+    with pytest.raises(ValueError):
+        load(identity)
+    for field in meta:
+        with pytest.raises(ValueError):
+            load({k:v for k,v in meta.items() if k != field})
     for update in [dict(run_id='other'), dict(method='OCR'), dict(results_csv_sha256='bad'),
                    dict(dataset_identity={'profile':'smoke'})]:
         with pytest.raises(ValueError):
             load(dict(meta, **update))
+
+
+def test_atomic_report_failure(tmp_path, monkeypatch):
+    import pytest
+    from src.evaluation import comparison
+    full, shared = comparison.aggregate([], [], {}, {})
+    original = comparison.write_table
+    def interrupt(path, fields, rows):
+        if path.name == 'common.csv':
+            raise OSError('disk full')
+        original(path, fields, rows)
+    monkeypatch.setattr(comparison, 'write_table', interrupt)
+    dest = tmp_path/'new'
+    with pytest.raises(OSError):
+        comparison.publish(dest,full,shared,{'status':'preliminary'})
+    assert not dest.exists()
+    monkeypatch.setattr(comparison, 'write_table', original)
+    a,b = comparison.publish(dest,full,shared,{'status':'preliminary'})
+    assert a.exists() and b.exists() and (dest/'report.json').exists()
+    with pytest.raises(ValueError):
+        comparison.publish(dest,full,shared,{})
+
+
+def test_eligibility_fails_without_people():
+    from src.evaluation.comparison import eligible
+    assert not eligible([], {}, {})
+    assert not eligible([], {str(i):str(i) for i in range(10)}, {})

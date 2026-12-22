@@ -1,13 +1,15 @@
 """Private deployment of the fixed Common set for DT23."""
 import base64
-import csv
 import hashlib
-import io
 import json
 import os
 import secrets
+import time
+from datetime import datetime, timezone
+from src.survey.bundle import human_bundle
+from src.survey.ledger import init, seed_legacy, transaction, transition, snapshot
 
-from src.common.contracts import HEADERS, validate_table
+from src.common.contracts import validate_table
 from src.common.utils import require_same_dataset
 
 BUNDLE_SHA256 = '13f59bc59f35ed4495c55667e54637396c03481e8f55b7e9f4d8671b9874dbfd'
@@ -29,57 +31,74 @@ def remote_references():
 
 
 def database(action, session=None):
-    import psycopg
-    from psycopg.types.json import Jsonb
-    try:
-        with psycopg.connect(os.environ['DT23_DB'], connect_timeout=10) as db:
-            db.execute('CREATE TABLE IF NOT EXISTS dt23_sessions '
-                       '(id uuid PRIMARY KEY, release text NOT NULL, records jsonb NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS dt23_withdrawals '
-                       '(release text PRIMARY KEY, total integer NOT NULL)')
-            if action == 'withdraw':
-                db.execute('INSERT INTO dt23_withdrawals VALUES (%s, 1) '
-                           'ON CONFLICT (release) DO UPDATE SET total=dt23_withdrawals.total+1',
-                           (BUNDLE_SHA256,))
-            elif action == 'commit':
-                rows = session['records']
-                validate_table(rows, 'human', session['data'], session['common'])
-                if (len(rows) != 15 or {r['sample_id'] for r in rows} != set(session['order'])
-                        or any(r['session_id'] != session['session_id'] or
-                               r['status'] == 'technical_error' for r in rows)):
-                    raise ValueError('Invalid session')
-                db.execute('INSERT INTO dt23_sessions VALUES (%s,%s,%s) ON CONFLICT DO NOTHING',
-                           (session['session_id'], BUNDLE_SHA256, Jsonb(rows)))
-                saved = db.execute('SELECT records FROM dt23_sessions WHERE id=%s AND release=%s',
-                                   (session['session_id'], BUNDLE_SHA256)).fetchone()
-                if not saved or saved[0] != rows:
-                    raise ValueError('Session conflict')
-            elif action == 'export':
-                batches = db.execute('SELECT records FROM dt23_sessions WHERE release=%s ORDER BY id',
-                                     (BUNDLE_SHA256,)).fetchall()
-                count = db.execute('SELECT total FROM dt23_withdrawals WHERE release=%s',
-                                   (BUNDLE_SHA256,)).fetchone()
-                return [row for batch, in batches for row in batch], count[0] if count else 0
-            else:
-                raise ValueError('Unknown action')
-    except psycopg.Error:
-        raise OSError('Database unavailable') from None
+    ref = remote_references()
+    release = BUNDLE_SHA256
+    with transaction() as run:
+        init(run)
+        if not run('SELECT 1 FROM dt23_sources WHERE release=?', (release,)).fetchone():
+            groups = {}
+            if run("SELECT to_regclass('public.dt23_sessions')").fetchone()[0]:
+                groups = {str(sid): rows for sid, rows in
+                          run('SELECT id,records FROM dt23_sessions WHERE release=?',
+                              (release,)).fetchall()}
+                validate_table([r for batch in groups.values() for r in batch],
+                               'human', ref['data'], ref['common'])
+            seed_legacy(run, release, groups)
+        if action == 'export':
+            rows, sessions, count = snapshot(run, release)
+            if run("SELECT to_regclass('public.dt23_withdrawals')").fetchone()[0]:
+                old = run('SELECT total FROM dt23_withdrawals WHERE release=?', (release,)).fetchone()
+                count += old[0] if old else 0
+            return rows, sessions, count
+        if action == 'begin' and not enrollment_open():
+            raise ValueError('Enrollment paused')
+        return transition(run, release, action, session)
+
+
+def enrollment_open():
+    end = datetime(2027, 1, 20, tzinfo=timezone.utc)
+    return os.getenv('DT23_OPEN') == '1' and datetime.now(timezone.utc) < end
+
+
+def access(st, admin=False):
+    # A shared URL never grants access. Old query-string invitations are retired.
+    key = 'DT23_EXPORT' if admin else 'DT23_INVITE_V2'
+    secret = os.getenv(key, '')
+    if len(secret) < 32 or secret in (os.getenv('DT23_INVITE'), os.getenv(
+            'DT23_INVITE_V2' if admin else 'DT23_EXPORT')):
+        st.warning('Chức năng này chưa mở.')
+        return False
+    now = time.monotonic()
+    state = st.session_state
+    marker = hashlib.sha256(secret.encode()).hexdigest()
+    prior, until = state.get(key, ('', 0))
+    if until > now and secrets.compare_digest(marker, prior):
+        return True
+    if state.get('blocked_until', 0) > now:
+        st.warning('Vui lòng chờ trước khi thử lại.')
+        return False
+    with st.form('access_' + key, clear_on_submit=True):
+        value = st.text_input('Khóa xuất dữ liệu' if admin else 'Mã mời', type='password',
+                              max_chars=128, autocomplete='off')
+        if st.form_submit_button('Tiếp tục'):
+            if secrets.compare_digest(value.encode(), secret.encode()):
+                state[key] = (marker, now + (300 if admin else 1800))
+                st.rerun()
+            state['blocked_until'] = now + 5
+            st.error('Mã không hợp lệ.')
+    return False
 
 
 def export_page(st):
     st.subheader('Xuất dữ liệu dành cho điều phối viên')
-    key = st.text_input('Khóa xuất dữ liệu', type='password')
-    expected = os.environ.get('DT23_EXPORT')
-    if not expected or not secrets.compare_digest(key.encode(), expected.encode()):
+    if not access(st, admin=True):
         return
+    if st.button('Đăng xuất'):
+        st.session_state.pop('DT23_EXPORT', None)
+        st.rerun()
     ref = remote_references()
-    rows, withdrawals = database('export')
-    validate_table(rows, 'human', ref['data'], ref['common'])
-    stream = io.StringIO()
-    writer = csv.DictWriter(stream, fieldnames=HEADERS['human'])
-    writer.writeheader()
-    writer.writerows(rows)
-    st.write(f'{len(rows)//15} phiên trên Render, {len(rows)} lượt, {withdrawals} lượt rút lui.')
-    st.download_button('Tải CSV', stream.getvalue(), 'results.csv', 'text/csv')
-    st.download_button('Tải metadata', json.dumps(ref['identity']), 'results.metadata.json',
-                       'application/json')
+    rows, sessions, withdrawals = database('export')
+    batch, archive = human_bundle(ref, rows, sessions, withdrawals)
+    st.write(f'{len(sessions)} phiên đã chốt, {len(rows)} lượt, {withdrawals} lượt rút lui.')
+    st.download_button('Tải gói đối soát', archive, f'human-{batch}.zip', 'application/zip',
+                       on_click='ignore')

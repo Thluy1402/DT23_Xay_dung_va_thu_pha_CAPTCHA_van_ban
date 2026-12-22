@@ -117,3 +117,118 @@ def test_confirm_existing_batch(tmp_path):
     next(b for b in app.button if b.label.startswith('Xác nhận')).click().run()
     assert not app.exception and read_table(output, 'human') == batch
     assert 'survey' not in app.session_state
+
+
+@pytest.fixture
+def recorded(tmp_path):
+    """Replay one existing smoke batch in isolation. Never generate survey answers."""
+    from pathlib import Path
+    from src.ui.app import references
+    path = Path('data/survey/smoke/results.csv')
+    if not path.exists() or not Path('data/captchas/smoke/common.csv').exists():
+        pytest.skip('Needs an existing local smoke batch')
+    ref = references('smoke')
+    rows = read_table(path, 'human')
+    sid = rows[0]['session_id']
+    return dict(ref, session_id=sid, participant_id=rows[0]['participant_id'],
+                output=tmp_path/'results.csv', records=[r for r in rows if r['session_id']==sid])
+
+
+def test_lost_response_after_commit(recorded):
+    from src.survey.ledger import local
+    from src.ui.app import reconcile
+    s = dict(recorded, pending='commit')
+    assert local('begin', s) == 'open'
+
+    def lose_response(action, session):
+        result = local(action, session)
+        if action == 'commit':
+            raise OSError('response lost')
+        return result
+
+    with pytest.raises(OSError):
+        reconcile(lose_response, s)
+    assert reconcile(local, s) == 'confirmed'
+    assert local('withdraw', s) == 'confirmed'
+    assert local('commit', s) == 'confirmed'
+    assert local('export', s) == (s['records'], {s['session_id']:s['participant_id']}, 0)
+
+
+def test_withdraw_retries_without_answers(tmp_path):
+    from src.survey.ledger import init, transaction, transition, snapshot
+    key = dict(session_id=str(uuid4()), participant_id=str(uuid4()))
+    with transaction(tmp_path/'ledger.db') as run:
+        init(run)
+        assert transition(run, 'scope', 'begin', key) == 'open'
+        for action in ('withdraw','withdraw','commit','status'):
+            assert transition(run, 'scope', action, key) == 'withdrawn'
+        assert snapshot(run, 'scope') == ([],{},1)
+        assert run('SELECT sid,pid FROM dt23_registry').fetchone() == (None,None)
+
+
+def test_rollback_and_missing_batch(recorded):
+    from src.survey.ledger import local, transaction, transition
+    from src.evaluation.comparison import aggregate
+    s = recorded
+    local('begin', s)
+    file = s['output'].with_suffix('.ledger.sqlite3')
+    with pytest.raises(OSError):
+        with transaction(file) as run:
+            transition(run, s['identity']['dataset_version'], 'commit', s)
+            raise OSError('rollback')
+    assert local('status', s) == 'open'
+    local('commit', s)
+    with transaction(file) as run:
+        run('DELETE FROM dt23_answers WHERE sid=?', (s['session_id'],))
+    rows, sessions, _ = local('export', s)
+    assert not rows and len(sessions)==1
+    _, shared = aggregate(s['data'], s['common'], {'Human':rows}, sessions)
+    assert sum(int(r['missing']) for r in shared if r['method']=='Human') == 15
+    with pytest.raises(ValueError):
+        local('withdraw', s)
+
+
+def test_export_binding(recorded, tmp_path):
+    from src.survey.bundle import human_bundle
+    from src.evaluation.comparison import read_batch
+    from zipfile import ZipFile
+    s = recorded
+    registry = {s['session_id']:s['participant_id']}
+    batch, blob = human_bundle(s, s['records'], registry, 0)
+    path = tmp_path/'export.zip'
+    path.write_bytes(blob)
+    args = s['identity'], s['data'], s['common']
+    rows, roster, meta = read_batch(path, *args)
+    assert (rows, roster, meta['export_id']) == (s['records'],registry,batch)
+    with ZipFile(path) as archive:
+        archive.extractall(tmp_path)
+    csv = tmp_path/'results.csv'
+    original = csv.read_bytes()
+    csv.write_bytes(original+b'\n')
+    with pytest.raises(ValueError):
+        read_batch(csv,*args)
+    csv.write_bytes(original)
+    (tmp_path/'sessions.json').write_bytes(b'{}')
+    with pytest.raises(ValueError):
+        read_batch(csv,*args)
+
+
+def test_enrollment_paused(monkeypatch):
+    from src.survey.remote import enrollment_open
+    monkeypatch.delenv('DT23_OPEN', raising=False)
+    assert not enrollment_open()
+    monkeypatch.setenv('DT23_OPEN', 'true')
+    assert not enrollment_open()
+
+
+def test_render_rejects_old_invitation(monkeypatch):
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    for key in ['DT23_DB','DT23_IMAGES','DT23_IMAGES_2','DT23_INVITE']:
+        monkeypatch.setenv(key, 'unused')
+    monkeypatch.delenv('DT23_OPEN', raising=False)
+    app = AppTest.from_file(str(Path('src/ui/app.py').resolve()), default_timeout=30)
+    app.query_params['invite']='unused'
+    app.run()
+    assert not app.exception and not app.button and not app.radio
+    assert 'tạm dừng' in app.info[-1].value
