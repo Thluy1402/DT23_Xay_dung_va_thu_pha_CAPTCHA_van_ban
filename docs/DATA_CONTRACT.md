@@ -79,3 +79,9 @@ Mỗi bảng nhóm theo method và level. Báo số dự kiến, số hợp lệ
 Header tối thiểu cho cả hai bảng tổng hợp — method,level,expected,valid,correct,wrong,blank,missing,technical_errors,excluded,accuracy_pct,error_pct,mean_ms,median_ms. Khóa (method, level) trong từng bảng của lần báo cáo. wrong chỉ đếm answered sai, blank tính riêng. Ghi số rút lui tổng hợp và lý do loại trong biên bản, không nhân theo mức. Tránh đếm đôi lỗi thử lại bằng cách đối soát mỗi vị trí dự kiến với trạng thái cuối, ghi các lần thử lỗi riêng trong log.
 
 Đối soát theo vị trí dự kiến (máy theo mẫu, người theo phiên và mẫu). Một lượt hợp lệ thay thế lỗi thử trước, nếu chỉ có lỗi kỹ thuật thì tính một lỗi. Dòng sai bị cách ly chỉ tính excluded khi xác định được vị trí chưa có kết quả khác. Vị trí không có dòng là missing. Dòng lạ ngoài danh sách ghi riêng. Kiểm expected = valid + technical_errors + excluded + missing và valid = correct + wrong + blank trước khi công bố.
+
+## Phạm vi định danh và chính sách PA1
+
+Schema giữ 1.0.0. Metadata full ghi `generation_policy_version` là `PA1-v1`. Smoke L02 giữ nguyên. Từ Random(42), dùng choices theo alphabet đã khóa, mỗi lần 5 ký tự. Giữ lần xuất hiện đầu tiên của mỗi nhãn. 50 nhãn đầu thuộc smoke, 5.000 nhãn kế tiếp thuộc full theo thứ tự source_id. Không đọc thư mục smoke để sinh full. Kiểm riêng giao nhãn và SHA-256 của pixel RGB giải mã, cả hai phải bằng 0.
+
+Phạm vi của source_id và sample_id là cặp (profile, dataset_version). Khi ghép bảng phải xác nhận cùng cặp này từ metadata của lần chạy trước khi nối theo ID. Không thêm cột CSV. Chia nguồn và lấy Common Set bằng hai luồng riêng như trước. Cùng danh sách ID có thể trỏ tới ảnh khác sau khi thay phiên bản. Không lấy hash common.csv làm định danh bộ ảnh hoặc chọn lại theo kết quả đo.

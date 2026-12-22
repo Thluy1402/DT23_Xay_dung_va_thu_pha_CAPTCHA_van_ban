@@ -1,0 +1,34 @@
+{
+  "common_counts": {
+    "High": 5,
+    "Low": 5,
+    "Medium": 5
+  },
+  "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+  "full": {
+    "test": {
+      "High": 500,
+      "Low": 500,
+      "Medium": 500,
+      "sources": 500
+    },
+    "train": {
+      "High": 4000,
+      "Low": 4000,
+      "Medium": 4000,
+      "sources": 4000
+    },
+    "validation": {
+      "High": 500,
+      "Low": 500,
+      "Medium": 500,
+      "sources": 500
+    }
+  },
+  "label_leakage": 0,
+  "pixel_leakage": 0,
+  "source_leakage": 0,
+  "unique_ids": 15000,
+  "unique_labels": 5000,
+  "unique_pixels": 15000
+}

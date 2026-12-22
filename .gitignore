@@ -1,7 +1,5 @@
 data/captchas/*
 !data/captchas/.gitkeep
-!data/captchas/manifest.csv
-!data/captchas/common.csv
 !data/captchas/approved/
 evidence/**/*
 !evidence/**/

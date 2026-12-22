@@ -1,0 +1,9 @@
+{
+  "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+  "label_overlap": 0,
+  "pixel_overlap": 0,
+  "smoke_files": 153,
+  "smoke_labels": 50,
+  "smoke_metadata": "35ec81500ad39e81b53c089c02b46d3ca707e201735f8fedccd7a5bc02703eed",
+  "smoke_pixels": 150
+}
