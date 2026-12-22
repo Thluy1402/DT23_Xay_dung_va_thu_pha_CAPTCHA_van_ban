@@ -20,5 +20,8 @@ Lũy cung cấp yêu cầu, thông tin dự án và thông số thiết kế. Nh
 | Review L03 · 22/12/2026 | Codex rà soát chồng lấp giữa hai bộ dữ liệu, kiểm thử khóa và lỗi, cập nhật main.py, tài liệu và đề xuất phương pháp. Chưa thay đổi dữ liệu. |
 | L03-FINAL · 22/12/2026 | Lũy chọn PA1. Codex sửa builder, validator, khóa và test, chạy sinh và đối chiếu dữ liệu cục bộ, lập minh chứng và tài liệu. Lũy đã nghiệm thu PA1-v1. |
 | L03-GIT · 22/12/2026 | Codex hỗ trợ rà soát dữ liệu công bố, kiểm tra nhanh, cập nhật hướng dẫn và chuẩn bị commit, push, PR theo yêu cầu của Lũy. |
+| L04A | Codex triển khai Common, viết fixture và test, đối chiếu dữ liệu hiện có và soạn tài liệu theo yêu cầu Lũy. Chưa thực hiện đo nhận dạng hoặc khảo sát. |
+| L04A-REVIEW | Codex rà soát Common, sửa kiểm tra bảng rỗng, bổ sung test, kiểm baseline và cập nhật trạng thái hiển thị theo yêu cầu Lũy. |
+| L04A-GIT | Lũy duyệt Summary PA1. Codex hỗ trợ cập nhật đặc tả, kiểm thử, rà minh chứng và chuẩn bị commit, push, PR theo yêu cầu Lũy. |
 
 Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Đã triển khai sinh ảnh smoke và full. Chưa đo nhận dạng hoặc khảo sát. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.

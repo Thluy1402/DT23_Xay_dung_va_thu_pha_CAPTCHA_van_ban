@@ -157,7 +157,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
             .gitkeep – [Quân] Giữ thư mục evidence/screenshots
         tests/
             .gitkeep – [Lũy] Giữ thư mục evidence/tests
-    main.py – [Lũy] Hiển thị trạng thái L03
+    main.py – [Lũy] Hiển thị trạng thái L04A
     models/
         .gitkeep – [Trâm] Giữ thư mục models
     requirements.txt – [Lũy] Phiên bản Python trực tiếp và gián tiếp
@@ -317,7 +317,7 @@ Lịch tính theo ngày tương đối. Xem [kế hoạch ba tuần](docs/PROJEC
 
 ## Trạng thái dự án
 
-L03 đã sinh và kiểm tra [bộ full 15.000 ảnh](data/README.md) cục bộ. Dùng `python -m src.generator.dataset_builder --profile full --verify` để kiểm tra bộ đã có. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị khả năng của L03 và lệnh kiểm tra. Full PA1-v1 loại 50 nhãn smoke và đã được Lũy nghiệm thu. [Minh chứng train](evidence/generator/approved/L03/L03-train.png) · [Kiểm thử L03-FINAL](evidence/tests/approved/L03-FINAL-pytest.txt). Chưa dùng để đánh giá chính thức. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). TC05 còn phần kiểm tra khóa bảng máy. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
+L03 đã sinh và kiểm tra [bộ full 15.000 ảnh](data/README.md) cục bộ. Dùng `python -m src.generator.dataset_builder --profile full --verify` để kiểm tra bộ đã có. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị trạng thái L04A và lệnh kiểm tra. Full PA1-v1 loại 50 nhãn smoke và đã được Lũy nghiệm thu. [Minh chứng train](evidence/generator/approved/L03/L03-train.png) · [Kiểm thử L03-FINAL](evidence/tests/approved/L03-FINAL-pytest.txt). Chưa dùng để đánh giá chính thức. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). L04A đã kiểm khóa bảng máy bằng dữ liệu tổng hợp, TC05 PASS. main.py hiển thị Common đã triển khai, Integration chưa triển khai. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
 
 <a id="docs"></a>
 
