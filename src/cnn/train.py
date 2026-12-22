@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import random
 import sys
@@ -29,7 +30,7 @@ from torch.utils.data import DataLoader
 
 from src.common.contracts import CONTRACT_VERSION, Config
 from src.common.utils import _reference, dataset_identity, require_same_dataset
-from .dataset import load_split, validate_manifest
+from .dataset import _find_project_and_data_root, load_split, validate_manifest
 from .model import build_model, extract_model_spec, validate_cnn_config
 
 _OFFICIAL_FULL_MANIFEST_PATH = Path("data/captchas/manifest.csv")
@@ -93,16 +94,77 @@ def _verify_dataset_meta_matches_files(
         )
 
 
+def _profile_dataset_dir(profile: str) -> Path:
+    if profile == "full":
+        return _OFFICIAL_FULL_MANIFEST_PATH.parent
+    if profile == "smoke":
+        return _OFFICIAL_SMOKE_MANIFEST_PATH.parent
+    raise ValueError(f"Unsupported dataset profile: {profile!r}")
+
+
+def _validate_output_targets(
+    targets: list[tuple[str, Path]],
+    *,
+    protected_inputs: list[Path] | None = None,
+    protected_roots: list[Path] | None = None,
+) -> None:
+    """Validate output paths have no collisions, pre-existing files, or invalid parents."""
+    seen: dict[Path, str] = {}
+    protected_resolved = [p.resolve() for p in (protected_inputs or ())]
+    protected_root_resolved = [r.resolve() for r in (protected_roots or ())]
+
+    for label, path in targets:
+        resolved = path.resolve()
+        prior = seen.get(resolved)
+        if prior is not None:
+            raise ValueError(f"Output paths {prior!r} and {label!r} collide at {resolved}")
+        seen[resolved] = label
+        if resolved in protected_resolved:
+            raise ValueError(f"Output path {label!r} collides with protected input: {resolved}")
+        for root in protected_root_resolved:
+            if resolved.is_relative_to(root):
+                raise ValueError(f"Output path {label!r} must not write inside dataset root {root}")
+        if os.path.lexists(path):
+            raise FileExistsError(path)
+        for parent in path.parents:
+            if os.path.lexists(parent) and not parent.is_dir():
+                raise NotADirectoryError(f"Output parent for {label} is not a directory: {parent}")
+
+
+def _atomic_write_bytes(data: bytes, target: Path, *, prefix: str) -> None:
+    if os.path.lexists(target):
+        raise FileExistsError(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent, prefix=prefix) as tmp_dir:
+        staging = Path(tmp_dir) / target.name
+        with staging.open("xb") as stream:
+            stream.write(data)
+        if os.path.lexists(target):
+            raise FileExistsError(target)
+        staging.replace(target)
+
+
+def _rollback_created_files(created: list[Path]) -> None:
+    for path in reversed(created):
+        try:
+            if os.path.lexists(path):
+                path.unlink()
+        except OSError:
+            pass
+
+
 def _resolve_dataset_identity(
     manifest: Path,
     dataset_meta: dict[str, str] | None,
     *,
     artifact_path: Path | None = None,
     official_artifact_path: Path | None = None,
-) -> tuple[dict[str, str] | None, str]:
-    """Enforce dataset identity and manifest/common SHA-256 checks for CLI and direct calls."""
+) -> tuple[dict[str, str] | None, str, Path]:
+    """Enforce dataset identity, manifest/common SHA-256, and single verified dataset root binding."""
     if not manifest.exists() or not manifest.is_file():
         raise FileNotFoundError(manifest)
+    if manifest.is_symlink():
+        raise ValueError(f"Manifest must not be a symbolic link: {manifest}")
     manifest_sha256 = _sha256_file(manifest)
 
     if dataset_meta is not None:
@@ -124,24 +186,41 @@ def _resolve_dataset_identity(
     )
 
     if is_official_full:
+        expected_root = (cwd / _profile_dataset_dir("full")).resolve()
         verified = dict(dataset_identity("full"))
+        if manifest.resolve() != (expected_root / "manifest.csv").resolve():
+            raise ValueError(
+                f"Verified dataset root mismatch for 'full': manifest is {manifest.resolve()}, "
+                f"expected {(expected_root / 'manifest.csv').resolve()}"
+            )
         if verified.get("manifest_sha256") != manifest_sha256:
             raise ValueError(
                 "Official full verification failed: manifest_sha256 does not match full dataset"
             )
-        common_path = manifest.parent / "common.csv"
+        common_path = expected_root / "common.csv"
         if not common_path.is_file() or _sha256_file(common_path) != verified.get("common_sha256"):
             raise ValueError(
                 "Official full verification failed: sibling common.csv does not match full dataset"
             )
         if dataset_meta is not None:
             require_same_dataset(verified, dataset_meta)
-        return verified, manifest_sha256
+        return verified, manifest_sha256, expected_root
 
     if dataset_meta is not None:
-        return dict(dataset_meta), manifest_sha256
+        meta_profile = dataset_meta["profile"]
+        expected_root = (cwd / _profile_dataset_dir(meta_profile)).resolve()
+        if manifest.resolve() != (expected_root / "manifest.csv").resolve():
+            raise ValueError(
+                f"Verified dataset root mismatch for {meta_profile!r}: manifest is {manifest.resolve()}, "
+                f"expected {(expected_root / 'manifest.csv').resolve()}"
+            )
+        if meta_profile == "smoke" and (cwd / "config" / "captcha.json").is_file():
+            require_same_dataset(dataset_identity("smoke"), dataset_meta)
+        _, _, _ = _find_project_and_data_root(manifest, expected_root=expected_root)
+        return dict(dataset_meta), manifest_sha256, expected_root
 
-    return None, manifest_sha256
+    _, dataset_root, _ = _find_project_and_data_root(manifest)
+    return None, manifest_sha256, dataset_root
 
 
 def _set_seed(seed: int) -> None:
@@ -190,27 +269,20 @@ def _evaluate_loader(
 
 
 def _atomic_write_checkpoint(payload: dict[str, Any], checkpoint: Path) -> None:
-    if checkpoint.exists():
+    if os.path.lexists(checkpoint):
         raise FileExistsError(checkpoint)
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=checkpoint.parent, prefix=".cnn-ckpt-") as tmp_dir:
         staging = Path(tmp_dir) / checkpoint.name
         torch.save(payload, staging)
-        if checkpoint.exists():
+        if os.path.lexists(checkpoint):
             raise FileExistsError(checkpoint)
         staging.replace(checkpoint)
 
 
 def _atomic_write_json(data: Any, path: Path, *, sort_keys: bool = True) -> None:
-    if path.exists():
-        raise FileExistsError(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=path.parent, prefix=".cnn-log-") as tmp_dir:
-        staging = Path(tmp_dir) / path.name
-        staging.write_text(json.dumps(data, indent=2, sort_keys=sort_keys) + "\n", encoding="utf-8")
-        if path.exists():
-            raise FileExistsError(path)
-        staging.replace(path)
+    raw = (json.dumps(data, indent=2, sort_keys=sort_keys) + "\n").encode("utf-8")
+    _atomic_write_bytes(raw, path, prefix=".cnn-log-")
 
 
 def train(
@@ -224,17 +296,17 @@ def train(
     """Sau kiểm giao nguồn và toàn vẹn tập, học trên train và chọn theo validation, trả đường dẫn checkpoint.
 
     Learns strictly on the train split and selects checkpoint strictly on validation metrics;
-    pre-training checks only verify dataset integrity and split isolation on disk and never use
-    test samples or labels to train or tune the model.
+    pre-training checks verify dataset integrity, root binding, and split isolation on disk
+    without using test samples or labels to train or tune the model.
     """
     if not isinstance(manifest, Path) or not isinstance(checkpoint, Path):
         raise ValueError("manifest and checkpoint must be pathlib.Path instances")
     if log_path is not None and not isinstance(log_path, Path):
         raise ValueError("log_path must be a pathlib.Path or None")
-    if checkpoint.exists():
-        raise FileExistsError(checkpoint)
-    if log_path is not None and log_path.exists():
-        raise FileExistsError(log_path)
+
+    output_targets = [("checkpoint", checkpoint)]
+    if log_path is not None:
+        output_targets.append(("log_path", log_path))
 
     norm = validate_cnn_config(config)
     device_name = norm["device"]
@@ -242,24 +314,31 @@ def train(
         raise RuntimeError("CUDA device requested in config but CUDA is not available")
     device = torch.device(device_name)
 
-    resolved_identity, manifest_sha256 = _resolve_dataset_identity(
+    resolved_identity, manifest_sha256, verified_root = _resolve_dataset_identity(
         manifest,
         dataset_meta,
         artifact_path=checkpoint,
         official_artifact_path=_OFFICIAL_CHECKPOINT_PATH,
     )
 
+    _validate_output_targets(
+        output_targets,
+        protected_inputs=[manifest, verified_root / "common.csv", verified_root / "metadata.json"],
+        protected_roots=[verified_root],
+    )
+
     # Pre-training split isolation gate (TC11): validates sources, 80/10/10 ratios, and raw file hashes
-    # across all splits without accessing test labels or decoding test pixels.
+    # within the exact verified dataset root without using test samples or labels for learning.
     validate_manifest(
         manifest,
         require_all_splits=True,
         require_ratio=True,
         verify_pixel_disjointness=False,
+        expected_root=verified_root,
     )
 
-    train_ds = load_split(manifest, "train")
-    val_ds = load_split(manifest, "validation")
+    train_ds = load_split(manifest, "train", expected_root=verified_root)
+    val_ds = load_split(manifest, "validation", expected_root=verified_root)
 
     seed = int(norm["seed"])
     _set_seed(seed)
@@ -393,14 +472,21 @@ def train(
         "history": history,
         "state_dict": best_state_dict,
     }
-    _atomic_write_checkpoint(payload, checkpoint)
+    written_outputs: list[Path] = []
+    try:
+        _atomic_write_checkpoint(payload, checkpoint)
+        written_outputs.append(checkpoint)
 
-    if log_path is not None:
-        log_record = {k: v for k, v in payload.items() if k != "state_dict"}
-        log_record["checkpoint_path"] = checkpoint.as_posix()
-        log_record["checkpoint_sha256"] = _sha256_file(checkpoint)
-        log_record["environment"] = _collect_runtime_environment(device)
-        _atomic_write_json(log_record, log_path)
+        if log_path is not None:
+            log_record = {k: v for k, v in payload.items() if k != "state_dict"}
+            log_record["checkpoint_path"] = checkpoint.as_posix()
+            log_record["checkpoint_sha256"] = _sha256_file(checkpoint)
+            log_record["environment"] = _collect_runtime_environment(device)
+            _atomic_write_json(log_record, log_path)
+            written_outputs.append(log_path)
+    except BaseException:
+        _rollback_created_files(written_outputs)
+        raise
 
     return checkpoint
 

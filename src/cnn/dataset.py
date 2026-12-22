@@ -3,14 +3,15 @@ Assigned owner: Trâm
 Responsibility: Nạp tập độc lập
 Input: load_split(manifest: Path, split: str) -> Dataset[tuple[Tensor, Tensor, str]]
 Output: Dataset trả bộ (image_tensor, label_tensor, sample_id) và kiểm tra tính sạch của split.
-Development status: A02_IMPLEMENTED
-AI assistance: Codex generated INIT01/L01 interfaces; Trâm and Antigravity implemented A02/A03 validation and dataset loading.
+Development status: A02_HARDENED
+AI assistance: Codex generated INIT01/L01 interfaces; Trâm and Antigravity implemented validation, dataset loading, and PR #5 root-binding hardening.
 """
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import os
 import re
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
@@ -72,19 +73,50 @@ def image_to_tensor(image: Image.Image) -> Tensor:
     return torch.from_numpy(arr.copy()).unsqueeze(0)
 
 
-def _find_project_and_data_root(manifest: Path) -> tuple[Path, Path]:
-    """Locate the workspace root and allowed data/captchas directory for a manifest."""
-    resolved_dir = manifest.resolve().parent
+def _find_project_and_data_root(
+    manifest: Path,
+    *,
+    expected_root: Path | None = None,
+) -> tuple[Path, Path, PurePosixPath]:
+    """Locate and bind the workspace root and manifest's dataset directory without cwd fallback."""
+    if not isinstance(manifest, Path):
+        raise ValueError("manifest must be a pathlib.Path")
+    if expected_root is not None and not isinstance(expected_root, Path):
+        raise ValueError("expected_root must be a pathlib.Path or None")
+    if manifest.is_symlink():
+        raise ValueError(f"Manifest must not be a symbolic link: {manifest}")
+
+    resolved_manifest = manifest.resolve()
+    resolved_dir = resolved_manifest.parent
+
+    if expected_root is not None:
+        if expected_root.is_symlink():
+            raise ValueError(f"expected_root must not be a symbolic link: {expected_root}")
+        resolved_expected = expected_root.resolve()
+        if resolved_dir != resolved_expected:
+            raise ValueError(
+                f"Manifest dataset root mismatch: manifest resides in {resolved_dir}, expected {resolved_expected}"
+            )
+
     for ancestor in (resolved_dir, *resolved_dir.parents):
-        candidate_data_root = ancestor / "data" / "captchas"
+        candidate_data_root = (ancestor / "data" / "captchas").resolve()
         if resolved_dir == candidate_data_root or resolved_dir.is_relative_to(candidate_data_root):
-            return ancestor, candidate_data_root.resolve()
-    cwd = Path.cwd().resolve()
-    return cwd, (cwd / "data" / "captchas").resolve()
+            rel_dataset_dir = PurePosixPath(*resolved_dir.relative_to(ancestor).parts)
+            return ancestor, resolved_dir, rel_dataset_dir
+
+    raise ValueError(
+        f"Manifest must reside inside a data/captchas/ dataset directory (found {resolved_dir})"
+    )
 
 
-def resolve_manifest_image(image_path: str, sample_id: str, manifest: Path) -> Path:
-    """Resolve and validate a relative manifest image_path confined inside data/captchas/."""
+def resolve_manifest_image(
+    image_path: str,
+    sample_id: str,
+    manifest: Path,
+    *,
+    expected_root: Path | None = None,
+) -> Path:
+    """Resolve and validate a relative manifest image_path strictly bound to the verified dataset root."""
     if not isinstance(image_path, str) or not image_path or "\\" in image_path:
         raise ValueError(f"Invalid relative POSIX image_path: {image_path!r}")
     posix = PurePosixPath(image_path)
@@ -93,13 +125,33 @@ def resolve_manifest_image(image_path: str, sample_id: str, manifest: Path) -> P
     if len(posix.parts) < 3 or posix.parts[:2] != ("data", "captchas"):
         raise ValueError(f"image_path must reside inside data/captchas/: {image_path!r}")
 
-    project_root, allowed_root = _find_project_and_data_root(manifest)
-    candidate = project_root / Path(*posix.parts)
-    if not candidate.exists():
+    _, dataset_root, rel_dataset_dir = _find_project_and_data_root(
+        manifest,
+        expected_root=expected_root,
+    )
+    expected_posix = (rel_dataset_dir / "images" / f"{sample_id}.png").as_posix()
+    if posix.as_posix() != expected_posix:
+        raise ValueError(
+            f"Image path {image_path!r} does not match dataset root {rel_dataset_dir.as_posix()!r}"
+        )
+
+    if os.path.islink(dataset_root):
+        raise ValueError(f"Dataset root must not be a symbolic link: {dataset_root}")
+    images_dir = dataset_root / "images"
+    if not os.path.lexists(images_dir) or images_dir.is_symlink() or not images_dir.is_dir():
+        raise FileNotFoundError(f"Images directory not found or redirected: {images_dir}")
+    resolved_images_dir = images_dir.resolve(strict=True)
+    if resolved_images_dir != images_dir:
+        raise ValueError(f"Images directory redirected outside dataset root: {images_dir}")
+
+    candidate = resolved_images_dir / f"{sample_id}.png"
+    if candidate.is_symlink():
+        raise ValueError(f"Image file must not be a symbolic link: {candidate}")
+    if not os.path.lexists(candidate):
         raise FileNotFoundError(f"Image file not found: {candidate}")
     resolved = candidate.resolve(strict=True)
-    if not resolved.is_relative_to(allowed_root):
-        raise ValueError(f"Image path escapes allowed root {allowed_root}: {image_path!r}")
+    if resolved != candidate or not resolved.is_relative_to(resolved_images_dir):
+        raise ValueError(f"Image path redirected outside bound dataset root {resolved_images_dir}: {image_path!r}")
     if not resolved.is_file():
         raise OSError(f"Image path is not a regular file: {resolved}")
     return resolved
@@ -179,6 +231,7 @@ def validate_manifest(
     require_ratio: bool = False,
     verify_pixel_disjointness: bool = False,
     decode_splits: set[str] | None = None,
+    expected_root: Path | None = None,
 ) -> list[tuple[dict[str, str], Path]]:
     """Validate manifest schema, source-split isolation, and image integrity.
 
@@ -190,6 +243,7 @@ def validate_manifest(
         raise FileNotFoundError(f"Manifest not found: {manifest}")
     if not manifest.is_file():
         raise OSError(f"Manifest is not a regular file: {manifest}")
+    _, bound_dataset_root, _ = _find_project_and_data_root(manifest, expected_root=expected_root)
 
     with manifest.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -239,7 +293,12 @@ def validate_manifest(
         source_levels[source_id].add(level)
         level_split_counts[level][split_name] += 1
 
-        resolved = resolve_manifest_image(row["image_path"], row["sample_id"], manifest)
+        resolved = resolve_manifest_image(
+            row["image_path"],
+            row["sample_id"],
+            manifest,
+            expected_root=bound_dataset_root,
+        )
         raw_digest = hashlib.sha256(resolved.read_bytes()).digest()
         file_hashes_by_split[split_name].add(raw_digest)
 
@@ -280,13 +339,14 @@ def validate_manifest(
     return records
 
 
-def verify_split_integrity(manifest: Path) -> dict[str, object]:
+def verify_split_integrity(manifest: Path, *, expected_root: Path | None = None) -> dict[str, object]:
     """Full split-isolation audit (TC11): validates schema, source disjointness, pixel hashes, and 80/10/10 ratios."""
     records = validate_manifest(
         manifest,
         require_all_splits=True,
         require_ratio=True,
         verify_pixel_disjointness=True,
+        expected_root=expected_root,
     )
     counts: dict[str, dict[str, int]] = {sp: {lvl: 0 for lvl in LEVELS} for sp in SPLITS}
     sources_per_split: dict[str, set[str]] = {sp: set() for sp in SPLITS}
@@ -350,7 +410,12 @@ class CaptchaDataset(Dataset[tuple[Tensor, Tensor, str]]):
         return tensor, target.clone(), sample_id
 
 
-def load_split(manifest: Path, split: str) -> Dataset[tuple[Tensor, Tensor, str]]:
+def load_split(
+    manifest: Path,
+    split: str,
+    *,
+    expected_root: Path | None = None,
+) -> Dataset[tuple[Tensor, Tensor, str]]:
     """Từ một split sạch trả tập các bộ ảnh, nhãn và sample_id.
 
     Raises ValueError or OSError on invalid split, schema violation, split leakage, or missing/corrupt PNGs.
@@ -364,6 +429,7 @@ def load_split(manifest: Path, split: str) -> Dataset[tuple[Tensor, Tensor, str]
         require_ratio=False,
         verify_pixel_disjointness=False,
         decode_splits={split},
+        expected_root=expected_root,
     )
     samples: list[tuple[Path, Tensor, str]] = []
     for row, resolved_path in records:

@@ -458,19 +458,20 @@ def test_tc11_train_never_accesses_test_and_is_reproducible(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Đảm bảo train() chỉ gọi load_split cho train/validation, không đọc ảnh test, chọn theo validation và tái lập seed."""
+    """Đảm bảo train() chỉ gọi load_split cho train/validation (không nạp test vào học/chọn) và tái lập seed."""
     manifest, _ = smoke_lab
     requested_splits: list[str] = []
     orig_load_split = cnn_train_module.load_split
 
-    def spy_load_split(m_path: Path, split: str):
+    def spy_load_split(m_path: Path, split: str, **kwargs):
         requested_splits.append(split)
         assert split != "test"
-        return orig_load_split(m_path, split)
+        return orig_load_split(m_path, split, **kwargs)
 
     monkeypatch.setattr(cnn_train_module, "load_split", spy_load_split)
 
-    # Corrupt test pixel decoding behavior by spying on Image.open to verify test PNGs are not opened
+    # In the training phase (separate from full dataset_identity integrity checks), test PNGs
+    # are never decoded or fed to DataLoader/model optimization or validation selection.
     _, manifest_rows = _read_csv(manifest)
     test_names = {Path(r["image_path"]).name for r in manifest_rows if r["split"] == "test"}
     orig_image_open = Image.open
@@ -754,3 +755,195 @@ def test_tc10_writes_evaluation_run_metadata_and_checksums(
             dataset_meta=smoke_id,
             metadata_path=meta_path,
         )
+
+
+def test_regression_binds_loader_image_root_to_verified_dataset(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F5-1: Từ chối trường hợp manifest/common khớp checksum ở một gốc nhưng loader đọc ảnh từ gốc khác."""
+    manifest, common = smoke_lab
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copy2(CAPTCHA_CONFIG_PATH, tmp_path / "config" / "captcha.json")
+    smoke_id = dataset_identity("smoke")
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    verified_ckpt = tmp_path / "models" / "verified_smoke.pt"
+    train(manifest, cfg, verified_ckpt, dataset_meta=smoke_id)
+
+    # 1. Manifest outside data/captchas/ (copied official smoke manifest/common) must NOT fall back to cwd images
+    loose_dir = tmp_path / "loose_copy"
+    loose_dir.mkdir(parents=True, exist_ok=True)
+    loose_manifest = loose_dir / "manifest.csv"
+    loose_common = loose_dir / "common.csv"
+    shutil.copy2(manifest, loose_manifest)
+    shutil.copy2(common, loose_common)
+
+    with pytest.raises(ValueError, match="data/captchas"):
+        load_split(loose_manifest, "train")
+    with pytest.raises(ValueError, match="Verified dataset root mismatch"):
+        train(loose_manifest, cfg, tmp_path / "models" / "loose_fail.pt", dataset_meta=smoke_id)
+    with pytest.raises(ValueError, match="Verified dataset root mismatch"):
+        evaluate(loose_manifest, cfg, verified_ckpt, "loose_eval", tmp_path / "loose_eval.csv", dataset_meta=smoke_id)
+
+    # 2. Second dataset root with identical official manifest & common SHA-256 but different images directory
+    alt_smoke_root = tmp_path / "alt_workspace" / "data" / "captchas" / "smoke"
+    (alt_smoke_root / "images").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(manifest, alt_smoke_root / "manifest.csv")
+    shutil.copy2(common, alt_smoke_root / "common.csv")
+    for png in (manifest.parent / "images").glob("*.png"):
+        # Copy identical valid PNG dimensions into second root (unverified vs cwd verified root)
+        shutil.copy2(png, alt_smoke_root / "images" / png.name)
+    # Tamper pixel content in second root's test PNG while keeping valid PNG format
+    first_alt_png = next((alt_smoke_root / "images").glob("*.png"))
+    with Image.open(first_alt_png) as img:
+        tampered = img.copy()
+        tampered.putpixel((0, 0), (123, 45, 67))
+        tampered.save(first_alt_png, format="PNG")
+
+    alt_manifest = alt_smoke_root / "manifest.csv"
+    with pytest.raises(ValueError, match="Verified dataset root mismatch"):
+        train(alt_manifest, cfg, tmp_path / "models" / "alt_train.pt", dataset_meta=smoke_id)
+    with pytest.raises(ValueError, match="Verified dataset root mismatch"):
+        evaluate(alt_manifest, cfg, verified_ckpt, "alt_eval_meta", tmp_path / "alt_meta.csv", dataset_meta=smoke_id)
+    # Even when dataset_meta=None, checkpoint dataset_identity rejects second unverified root
+    with pytest.raises(ValueError, match="does not match checkpoint dataset_identity root"):
+        evaluate(alt_manifest, cfg, verified_ckpt, "alt_eval_nometa", tmp_path / "alt_nometa.csv")
+
+    # 3. Direct loader calls reject explicit expected_root mismatch & cross-directory image_path
+    with pytest.raises(ValueError, match="Manifest dataset root mismatch"):
+        load_split(manifest, "train", expected_root=alt_smoke_root)
+
+    header, rows = _read_csv(alt_manifest)
+    bad_prefix_rows = [dict(r) for r in rows]
+    bad_prefix_rows[0]["image_path"] = f"data/captchas/images/{bad_prefix_rows[0]['sample_id']}.png"
+    _rewrite_csv(alt_manifest, header, bad_prefix_rows)
+    with pytest.raises(ValueError, match="does not match dataset root"):
+        load_split(alt_manifest, "train")
+
+    # 4. Dual-root full profile check: verified cwd/data/captchas vs alternate mirror/data/captchas with official checksums
+    cwd_full_root = tmp_path / "data" / "captchas"
+    (cwd_full_root / "images").mkdir(parents=True, exist_ok=True)
+    full_rows = [{**r, "image_path": f"data/captchas/images/{r['sample_id']}.png"} for r in rows]
+    _rewrite_csv(cwd_full_root / "manifest.csv", header, full_rows)
+    shutil.copy2(common, cwd_full_root / "common.csv")
+
+    alt_full_root = tmp_path / "mirror" / "data" / "captchas"
+    (alt_full_root / "images").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(cwd_full_root / "manifest.csv", alt_full_root / "manifest.csv")
+    shutil.copy2(cwd_full_root / "common.csv", alt_full_root / "common.csv")
+    for png in (manifest.parent / "images").glob("*.png"):
+        shutil.copy2(png, cwd_full_root / "images" / png.name)
+        shutil.copy2(png, alt_full_root / "images" / png.name)
+
+    fake_full_id = {
+        "contract_version": "1.0.0",
+        "profile": "full",
+        "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+        "manifest_sha256": hashlib.sha256((cwd_full_root / "manifest.csv").read_bytes()).hexdigest(),
+        "common_sha256": hashlib.sha256((cwd_full_root / "common.csv").read_bytes()).hexdigest(),
+    }
+    monkeypatch.setattr(cnn_train_module, "_reference", lambda profile: fake_full_id if profile == "full" else smoke_id)
+    monkeypatch.setattr(cnn_train_module, "dataset_identity", lambda profile: fake_full_id)
+    with pytest.raises(ValueError, match="Verified dataset root mismatch for 'full'"):
+        train(alt_full_root / "manifest.csv", cfg, tmp_path / "models" / "mirror_full.pt")
+    with pytest.raises(ValueError, match="Verified dataset root mismatch for 'full'"):
+        evaluate(alt_full_root / "manifest.csv", cfg, verified_ckpt, "mirror_full_eval", tmp_path / "mirror_full.csv")
+
+
+def test_regression_output_collisions_and_rollback_on_write_error(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F5-2: Từ chối đường dẫn đầu ra trùng nhau/ghi vào nguồn và dọn sạch sản phẩm dở khi lỗi ghi."""
+    manifest, common = smoke_lab
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copy2(CAPTCHA_CONFIG_PATH, tmp_path / "config" / "captcha.json")
+    smoke_id = dataset_identity("smoke")
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    # 1. train() rejects colliding checkpoint == log_path and protected paths before writing
+    same_path = tmp_path / "models" / "collide.pt"
+    with pytest.raises(ValueError, match="collide"):
+        train(manifest, cfg, same_path, log_path=same_path, dataset_meta=smoke_id)
+    assert not same_path.exists()
+
+    with pytest.raises(ValueError, match="must not write inside dataset root"):
+        train(manifest, cfg, manifest.parent / "ckpt.pt", dataset_meta=smoke_id)
+
+    # 2. train() rolls back newly written checkpoint if writing log_path fails
+    orig_write_json = cnn_train_module._atomic_write_json
+    ckpt_rollback = tmp_path / "models" / "rollback_ckpt.pt"
+    log_fail = tmp_path / "models" / "rollback_log.json"
+
+    def fail_log_write(data, path, *, sort_keys=True):
+        if Path(path) == log_fail:
+            raise OSError("simulated disk error writing train log")
+        return orig_write_json(data, path, sort_keys=sort_keys)
+
+    monkeypatch.setattr(cnn_train_module, "_atomic_write_json", fail_log_write)
+    with pytest.raises(OSError, match="simulated disk error"):
+        train(manifest, cfg, ckpt_rollback, log_path=log_fail, dataset_meta=smoke_id)
+    assert not ckpt_rollback.exists()
+    assert not log_fail.exists()
+    monkeypatch.setattr(cnn_train_module, "_atomic_write_json", orig_write_json)
+
+    # Produce valid checkpoint for evaluate() tests
+    ckpt = tmp_path / "models" / "valid_smoke.pt"
+    train(manifest, cfg, ckpt, dataset_meta=smoke_id)
+
+    # 3. evaluate() rejects pairwise colliding output/metadata/error_log and protected paths before writing
+    out_csv = tmp_path / "evidence" / "col.csv"
+    with pytest.raises(ValueError, match="collide"):
+        evaluate(manifest, cfg, ckpt, "col_1", out_csv, metadata_path=out_csv, dataset_meta=smoke_id)
+    with pytest.raises(ValueError, match="collide"):
+        evaluate(manifest, cfg, ckpt, "col_2", out_csv, error_log=out_csv, dataset_meta=smoke_id)
+    meta_same_err = tmp_path / "evidence" / "shared.json"
+    with pytest.raises(ValueError, match="collide"):
+        evaluate(manifest, cfg, ckpt, "col_3", out_csv, error_log=meta_same_err, metadata_path=meta_same_err, dataset_meta=smoke_id)
+    with pytest.raises(ValueError, match="collides with fallback error_log"):
+        evaluate(manifest, cfg, ckpt, "col_4", out_csv, metadata_path=out_csv.with_suffix(".errors.json"), dataset_meta=smoke_id)
+    with pytest.raises(ValueError, match="collides with protected input"):
+        evaluate(manifest, cfg, ckpt, "col_5", tmp_path / "evidence" / "ok.csv", error_log=ckpt, dataset_meta=smoke_id)
+    assert not out_csv.exists()
+    assert not meta_same_err.exists()
+
+    # 4. Pre-existing fallback .errors.json + runtime inference error stops BEFORE writing CSV or metadata
+    out_pre_err = tmp_path / "evidence" / "pre_err.csv"
+    fallback_err = out_pre_err.with_suffix(".errors.json")
+    fallback_err.parent.mkdir(parents=True, exist_ok=True)
+    fallback_err.write_text("[]\n", encoding="utf-8")
+    orig_predict = cnn_eval_module._predict_single
+
+    def fail_first_predict(decoded_image, model, device):
+        raise RuntimeError("forced sample failure")
+
+    monkeypatch.setattr(cnn_eval_module, "_predict_single", fail_first_predict)
+    with pytest.raises(FileExistsError):
+        evaluate(manifest, cfg, ckpt, "pre_err_run", out_pre_err, dataset_meta=smoke_id)
+    assert not out_pre_err.exists()
+    assert not out_pre_err.with_suffix(".metadata.json").exists()
+    assert fallback_err.read_text(encoding="utf-8") == "[]\n"
+    monkeypatch.setattr(cnn_eval_module, "_predict_single", orig_predict)
+
+    # 5. evaluate() rolls back CSV and error_log when writing metadata fails
+    orig_eval_write_bytes = cnn_eval_module._atomic_write_bytes
+    out_partial = tmp_path / "evidence" / "partial_run.csv"
+    err_partial = tmp_path / "evidence" / "partial_err.json"
+    meta_partial = out_partial.with_suffix(".metadata.json")
+
+    def fail_meta_write(data: bytes, target: Path, *, prefix: str) -> None:
+        if Path(target) == meta_partial:
+            raise OSError("simulated disk full writing metadata")
+        return orig_eval_write_bytes(data, target, prefix=prefix)
+
+    monkeypatch.setattr(cnn_eval_module, "_atomic_write_bytes", fail_meta_write)
+    with pytest.raises(OSError, match="simulated disk full"):
+        evaluate(manifest, cfg, ckpt, "rollback_eval", out_partial, error_log=err_partial, dataset_meta=smoke_id)
+    assert not out_partial.exists()
+    assert not err_partial.exists()
+    assert not meta_partial.exists()
