@@ -211,7 +211,7 @@ def survey(s, received):
             st.rerun()
 
 
-def render():
+def render() -> None:
     received = time.monotonic_ns()
     st.set_page_config(page_title='CAPTCHA Lab', page_icon='🔎', layout='wide')
     invitation = os.environ.get('DT23_INVITE')
@@ -255,6 +255,9 @@ def render():
         return
     if page == 'Thống kê':
         dashboard(profile)
+        return
+    if profile == 'full' and os.getenv('DT23_OPEN') != '1':
+        st.info('Khảo sát chính thức đang tạm dừng để đối soát kết quả.')
         return
     with st.container(border=True):
         st.subheader('Bạn có muốn tham gia?')
