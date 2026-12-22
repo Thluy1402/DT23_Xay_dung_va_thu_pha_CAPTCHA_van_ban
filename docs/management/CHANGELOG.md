@@ -25,3 +25,11 @@
 22/12/2026 · L02 · Chỉ công bố smoke sau khi ghi xong, kiểm kiểu số nguyên, bổ sung hồi quy và hướng dẫn checksum.
 
 22/12/2026 · L02 · main.py hiển thị SMOKE_READY và lệnh sinh dữ liệu. Bổ sung ảnh đối chiếu và log kiểm thử đã duyệt trong evidence.
+
+22/12/2026 · L03 · Mở rộng builder cho full, khóa từng profile, kiểm tra trước khi công bố, bổ sung --verify và test hồi quy. Giữ hai CSV chính thức ngoài Git. Không đổi hợp đồng 1.0.0.
+
+22/12/2026 · Review L03 · Đồng bộ trạng thái hiển thị, thêm kiểm thử khóa liên tiến trình, gián đoạn và split sai, bổ sung hướng dẫn phục hồi. Chưa đổi phương pháp hoặc tạo lại full.
+
+22/12/2026 · L03-FINAL · Áp dụng PA1-v1, cập nhật validator, khóa, phục hồi, test và bàn giao. Đã chuyển riêng bốn thành phần full sau đối chiếu. Bảo toàn bản trước và smoke. Schema 1.0.0.
+
+22/12/2026 · L03-GIT · Bàn giao full PA1-v1 đã nghiệm thu và sáu minh chứng nhỏ đã kiểm tra. Dữ liệu và bản lịch sử chỉ lưu cục bộ.

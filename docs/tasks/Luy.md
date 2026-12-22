@@ -69,7 +69,7 @@ Trong các lệnh bên dưới, thay python bằng `.\.venv\Scripts\python.exe -
 |evidence/README.md|Quy tắc minh chứng|
 |evidence/generator/.gitkeep|Giữ thư mục evidence/generator|
 |evidence/tests/.gitkeep|Giữ thư mục evidence/tests|
-|main.py|Hiển thị trạng thái L02|
+|main.py|Hiển thị trạng thái L03|
 |requirements.txt|Phiên bản Python trực tiếp và gián tiếp|
 |scripts/check_environment.py|Kiểm kê môi trường|
 |scripts/check_submission.py|Kiểm kê hồ sơ|
@@ -81,6 +81,7 @@ Trong các lệnh bên dưới, thay python bằng `.\.venv\Scripts\python.exe -
 |src/generator/captcha_generator.py|Sinh ảnh gốc|
 |src/generator/dataset_builder.py|Lập danh mục ảnh|
 |src/generator/noise.py|Áp dụng mức nhiễu|
+|tests/test_dataset.py|Kiểm tra full, lỗi dữ liệu và công bố|
 |tests/test_generator.py|Kiểm thử generator|
 |tests/test_integration.py|Kiểm thử integration|
 
@@ -153,11 +154,11 @@ Sau TEAM01, chỉ bắt đầu L02 khi được phép. Chuẩn bị kế hoạch
 
 ## 13. Chạy module
 
-L02 chạy `python -m src.generator.dataset_builder` từ gốc theo [hướng dẫn tái tạo](../../data/README.md). Chỉ tạo smoke trong thư mục mới.
+L02 chạy `python -m src.generator.dataset_builder` từ gốc theo [hướng dẫn tái tạo](../../data/README.md). L03 dùng `--profile full` khi chưa có full, thêm `--verify` để chỉ đọc kiểm tra. Xác nhận metadata, khóa, tham chiếu và bảo toàn smoke trước bàn giao.
 
 ## 14. Kiểm thử
 
-Từ gốc chạy python -m pytest -v tests/test_generator.py tests/test_integration.py. Cùng nhóm chạy python -m pytest -v tests/test_integration.py. Thay skip khi có logic thật. Chuẩn bị Arrange, làm Act, so Assert và lưu log.
+Từ gốc chạy python -m pytest -v tests/test_generator.py tests/test_dataset.py tests/test_integration.py. Cùng nhóm chạy python -m pytest -v tests/test_integration.py. Thay skip khi có logic thật. Chuẩn bị Arrange, làm Act, so Assert và lưu log.
 
 ## 15. Ca kiểm thử
 
@@ -169,7 +170,7 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 |TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
 |TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Smoke hợp lệ đạt, còn nhánh lỗi và khóa máy|PARTIAL|evidence/tests/TC05/|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|Đã kiểm dữ liệu smoke và full, còn khóa bảng máy|PARTIAL|evidence/tests/TC05/|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu
@@ -221,3 +222,7 @@ Sai đường dẫn khi chạy từ src thì trở về gốc. Trùng source_id 
 ## 25. Yêu cầu hỗ trợ
 
 Khi gặp lỗi, gửi nhóm trưởng mã nhiệm vụ, nhánh, tệp liên quan, môi trường, lệnh và các bước tái hiện. Nêu kết quả mong đợi và lỗi thực tế sau khi loại thông tin riêng. Lũy cùng người phụ trách phân tích nguyên nhân và thống nhất phạm vi sửa. Chủ module phải hiểu thay đổi, kiểm tra lại và ghi kết quả trong PR. Mã nguồn cần được review trước khi tích hợp.
+
+### Bàn giao L03-FINAL
+
+Kiểm PA1-v1 theo [bảng tham chiếu](../../data/README.md), so cả ba hash và lưu phiên bản cùng lần chạy. Xác nhận giao nhãn và pixel bằng 0, smoke còn nguyên, hai lần sinh khớp 15.003 tệp. Chặn sử dụng bản full cũ và không trộn kết quả. TC05 còn thiếu khóa bảng máy.

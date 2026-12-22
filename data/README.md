@@ -45,3 +45,48 @@ foreach ($item in $items) {
 - common.csv — `79201b733b592290e36c2c26db78db4359b6995233d89363cfe58096a94b12ae`
 
 Nếu lệch, giữ riêng bản đó, dừng ghép và gửi Lũy SHA Git, tên tệp tương đối, băm kỳ vọng và thực tế, dataset_version, seed, Python, Pillow, FreeType, font_sha256 và config_sha256. Lọc thông tin cá nhân. Kiểm phiên bản và dựng lại trong bản sạch. generator_sha256 theo byte mã nguồn nên có thể đổi sau review hoặc khi đổi kiểu xuống dòng. Đối chiếu mã riêng với đúng revision. Không sửa checksum để hợp thức hóa sai khác.
+
+## L03 · Full theo hợp đồng v1.0.0 · PA1-v1
+
+**Dataset chính thức đã nghiệm thu là full PA1-v1.** Xác minh trên máy Trung, Trâm và Quân vẫn PENDING.
+
+Trước khi sinh, làm đủ mục Hướng dẫn cài đặt và Hướng dẫn chạy trong [README gốc](../README.md) theo ENV01. Dùng Python 3.11 x64, tạo .venv, cài pip đã khóa, wheel torch 2.12.1+cpu từ chỉ mục CPU với --no-deps, sau đó cài requirements.txt từ PyPI và chạy pip check. Cài riêng Tesseract theo tài khoản hiện tại, kiểm phiên bản và eng, chạy scripts/check_environment.py trong cùng phiên PowerShell. Dừng nếu môi trường chưa đạt.
+
+Đối chiếu [checksum](../evidence/generator/approved/L03/checksums.json), [thống kê](../evidence/generator/approved/L03/statistics.json), [giao giữa hai profile](../evidence/generator/approved/L03/overlap.json) và [tái tạo](../evidence/generator/approved/L03/reproduction.json).
+
+Bản tham chiếu dùng CRLF cho các tệp Python trong src/generator. Kiểm bằng `git ls-files --eol src/generator`. Checkout LF có thể làm khác generator_sha256 và metadata dù PNG và CSV giống nhau. Khi lệch, dừng và gửi Lũy kết quả kiểm tra, không sửa checksum hoặc tự đổi cấu hình Git.
+
+Không cần thư mục smoke để sinh full. Giữ bản cũ ở vùng lịch sử riêng. Nếu đã có full trước PA1, dùng workspace sạch khác.
+
+Từ gốc đúng bản mã L03, dùng Python 3.11.0, Pillow 13.0.0, FreeType 2.14.3, Aileron Regular 30 px nhúng và cấu hình gốc. Lưu SHA Git thực tế khi nhận mã và đối chiếu generator_sha256. Bản tạo đầu tiên dùng nền 95bb4ec cùng mã generator L03-FINAL đã nghiệm thu. Không đưa ảnh, manifest, common, metadata hoặc đáp án lên GitHub.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+& $py -X utf8 -m src.generator.dataset_builder --profile full
+& $py -X utf8 -m src.generator.dataset_builder --profile full --verify
+Get-FileHash data/captchas/manifest.csv,data/captchas/common.csv,data/captchas/metadata.json -Algorithm SHA256
+```
+
+Chạy dòng sinh một lần nếu chưa có sản phẩm full. Nếu đã có, chỉ chạy kiểm tra. Thiếu --profile thì mặc định smoke. Fallback chưa bật. Không chạy đồng thời hai lần cùng profile. Thư mục tạm nằm trong data/captchas/. Khóa .full.lock hoặc .smoke.lock tồn tại nghĩa là đang tạo hoặc đã bị gián đoạn. Chờ tiến trình kết thúc. Nếu khóa còn hoặc có thành phần dở, ngừng dùng, giữ nguyên hiện trạng và báo Lũy. Không tự xóa hay thay thư mục cha. Có thể dùng bản làm việc sạch khác.
+
+Full xuất images/, manifest.csv, common.csv rồi metadata.json ngay dưới data/captchas/. Chỉ dùng khi không còn khóa, lệnh --verify thành công và phiên bản cùng checksum trùng tham chiếu. Đọc CSV UTF-8, giữ ID và label dạng chuỗi. image_path tính từ gốc dự án. Mỗi ảnh được kiểm riêng. Phiên bản là tiền tố full- và SHA-256 của JSON bảng băm 15.002 tệp, khóa sắp tăng theo cách tuần tự hóa của builder.
+
+- Dataset version — `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
+- manifest.csv — `a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998`
+- common.csv — `1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae`
+
+|Người nhận|Kiểm tra trước khi sử dụng|
+|---|---|
+|Trung|Lọc split bằng test, 1.500 dòng, 500 mỗi mức. Khóa tham số OCR trước đo. Chỉ chuyển ảnh cho recognizer.|
+|Trâm|Đối chiếu checksum trước khi học. Lọc theo split có sẵn thành 12.000 train, 1.500 validation, 1.500 test. Học trên train và chọn bằng validation. Không trộn smoke hoặc dùng test để điều chỉnh.|
+|Quân|Nối common.csv với manifest.csv theo sample_id, đúng 15 ID duy nhất thuộc test và 5 mỗi mức. Giữ cố định danh sách, chỉ thay thứ tự trình bày theo phiên. Giữ nhãn phía máy chủ. Chưa thu thập khảo sát.|
+
+PA1-v1 dành 50 nhãn phân biệt đầu cho smoke. Khi kiểm tra, giao nhãn và giao pixel RGB phải cùng bằng 0. Xác nhận profile và dataset_version trước khi dùng ID. common.csv giữ nguyên hash dù các ảnh đã đổi. Không dùng smoke để học bổ sung, chọn mô hình hoặc tinh chỉnh tham số theo ảnh test. Không chọn lại Common Set theo dự đoán. Khi sai lệch, gửi SHA, phiên bản thư viện, băm kỳ vọng và thực tế qua kênh riêng, không kèm đáp án.
+
+### Kiểm tra và phục hồi
+
+- Bản L03 hiện tại có 15.002 tệp dữ liệu (15.000 PNG và hai CSV) cộng 1 metadata, tổng 15.003 tệp. Không tính smoke hay .gitkeep. SHA-256 metadata gốc là `9b68c39b6700b4b4bfb069895e5179323389e8874f68fe04e3028a21ef5bb2d8`.
+- Luôn so dataset_version và checksum với bản tham chiếu được Lũy duyệt riêng. --verify kiểm cấu trúc, pixel dựng lại, trùng lặp, metadata và phiên bản tham chiếu. Không suy ra ảnh khớp nhãn chỉ từ checksum nội bộ.
+- Khi có khóa JSON (PID, started_at UTC, profile), dấu .full.recovery hoặc thiếu một thành phần, dừng mọi người đọc và ghi. Xác định tiến trình qua terminal khởi chạy, PID, dòng lệnh và thư mục làm việc. Không suy khóa đã cũ chỉ dựa vào thời gian. Không xóa khóa tự động.
+- Nếu không chắc tiến trình đã dừng, giữ nguyên và báo Lũy. Sau khi xác nhận dừng, lập danh mục, sao lưu và băm riêng các thành phần liên quan, kể cả khóa, thư mục tạm và log. Không di chuyển thư mục cha, smoke, fallback hoặc dữ liệu khác.
+- Nếu đủ bốn thành phần, đối chiếu trên bản sao cách ly không kèm khóa, đúng cấu trúc và phiên bản mã. Chỉ cho sử dụng lại sau khi --verify, phiên bản và checksum khớp, có phê duyệt xử lý khóa. Nếu thiếu hoặc lệch, cách ly bản dở và chờ duyệt khôi phục từ bản sao tốt hoặc sinh trong workspace mới. Không ghép các lần sinh dở. Không có khóa cũng chưa đủ để kết luận hợp lệ.

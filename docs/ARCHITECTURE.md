@@ -1,6 +1,6 @@
 # Kiến trúc L01 · hợp đồng 1.0.0
 
-Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. L02 triển khai ba API generator cho smoke. Các API còn lại ném NotImplementedError. Không chạy nghiệp vụ khi import.
+Các mũi tên biểu diễn dữ liệu trong lab. main.py hiện chỉ in trạng thái. L03 giữ ba API generator, hỗ trợ smoke và full cùng kiểm tra dữ liệu. Các API còn lại ném NotImplementedError. Không chạy nghiệp vụ khi import.
 
 ```mermaid
 flowchart LR
@@ -33,6 +33,7 @@ flowchart LR
 |common/contracts.py · Lũy|`validate(record: Row, schema: str) -> Row`|Mọi bộ đọc|Kiểm một dòng theo tên schema, trả dòng hợp lệ. Bộ đọc kiểm khóa liên dòng.|ValueError|TC05, TC14|
 |common/utils.py · Lũy|`resolve_image(relative_path: str) -> Path`|OCR, CNN, survey|Giải đường dẫn tương đối tới PNG lab tồn tại trong gốc cho phép.|ValueError, FileNotFoundError|TC05, TC07|
 |generator/captcha_generator.py · Lũy|`generate(label: str, config: Config, seed: int) -> Image`|dataset_builder|Từ nhãn hợp lệ và cấu hình tạo nền 160×64 trong bộ nhớ.|ValueError|TC01, TC02, TC03, TC04|
+|generator/dataset_builder.py · Lũy|`verify_dataset(config: Config, profile: str) -> dict`|L03 và các bên nhận|Kiểm bộ đã hoàn tất, trả metadata khi hợp lệ.|ValueError, OSError|TC05|
 |generator/noise.py · Lũy|`apply_noise(image: Image, level: str, config: Config, seed: int) -> Image`|dataset_builder|Từ nền và mức hợp lệ tạo bản nhiễu mới, giữ nguyên nền.|ValueError|TC01, TC02, TC03|
 |generator/dataset_builder.py · Lũy|`build_dataset(config: Config, profile: str, root: Path) -> tuple[Path, Path]`|Lũy → OCR, CNN, survey|Dùng thư mục chưa có sản phẩm và profile đã duyệt, ghi PNG rồi trả manifest và common cùng phiên bản.|ValueError, FileExistsError|TC05, TC11|
 |ocr/recognizer.py · Trung|`recognize(image: Image, config: Config) -> str`|ocr.evaluator|Nhận ảnh lab đã giải mã và engine sẵn sàng, trả chuỗi thô kể cả rỗng.|RuntimeError|TC06|
@@ -68,3 +69,9 @@ flowchart LR
 [Hợp đồng](DATA_CONTRACT.md)
 
 Xem [các việc song song](management/INTEGRATION_PLAN.md).
+
+## L03-FINAL
+
+Builder áp dụng [PA1-v1](DATA_CONTRACT.md) trước bước render. Validator kiểm cấu trúc và đường dẫn, dựng lại RGB từ nhãn và seed cho từng mức, kiểm trùng pixel, metadata và đối chiếu phiên bản tham chiếu cố định. Tham chiếu dùng trình tự nhãn, split, chọn ID và tuần tự hóa riêng nhưng cùng bộ render L02. Sai khác thư viện có thể làm kiểm tra thất bại. Việc này không chứng minh bộ render đúng tuyệt đối.
+
+Khóa tạo độc quyền lưu PID, thời điểm UTC và profile. Publish di chuyển từng thành phần, metadata cuối cùng. Nếu hoàn tác lỗi, giữ khóa và ghi dấu .full.recovery. Mất điện có thể để lại khóa dù không có dấu phụ. Không đọc khi có một trong hai. Xem [phục hồi](../data/README.md).

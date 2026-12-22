@@ -16,5 +16,9 @@ Lũy cung cấp yêu cầu, thông tin dự án và thông số thiết kế. Nh
 | L02 · 21/12/2026 | Codex viết generator, noise, builder và test L02 theo yêu cầu của Lũy, chạy sinh smoke, kiểm tra tái tạo và tạo bảng minh chứng từ PNG thật. |
 | Review L02 · 22/12/2026 | Codex rà mã, sửa kiểm kiểu và ghi dữ liệu dở, bổ sung test hồi quy, đối chiếu ảnh và thử bàn giao cục bộ. |
 | Bàn giao L02 · 22/12/2026 | Codex cập nhật hiển thị main.py, đối chiếu dữ liệu, sao chép minh chứng đã duyệt và hỗ trợ công bố bản mã để nhóm review. |
+| L03 · 22/12/2026 | Codex hỗ trợ Lũy mở rộng builder, kiểm tra dữ liệu, viết và chạy test, sinh full cục bộ, đối chiếu tái tạo và soạn hướng dẫn bàn giao. |
+| Review L03 · 22/12/2026 | Codex rà soát chồng lấp giữa hai bộ dữ liệu, kiểm thử khóa và lỗi, cập nhật main.py, tài liệu và đề xuất phương pháp. Chưa thay đổi dữ liệu. |
+| L03-FINAL · 22/12/2026 | Lũy chọn PA1. Codex sửa builder, validator, khóa và test, chạy sinh và đối chiếu dữ liệu cục bộ, lập minh chứng và tài liệu. Lũy đã nghiệm thu PA1-v1. |
+| L03-GIT · 22/12/2026 | Codex hỗ trợ rà soát dữ liệu công bố, kiểm tra nhanh, cập nhật hướng dẫn và chuẩn bị commit, push, PR theo yêu cầu của Lũy. |
 
-Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Đã triển khai sinh ảnh smoke. Chưa đo nhận dạng hoặc khảo sát. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.
+Các phần do công cụ tạo không được ghi nhận là mã sinh viên tự viết. Đã triển khai sinh ảnh smoke và full. Chưa đo nhận dạng hoặc khảo sát. Tên người phụ trách trong tài liệu chỉ thể hiện phân công. Khi hoàn thiện báo cáo, đối chiếu tác giả, phần tự thực hiện và kết quả kiểm tra với PR, nhật ký và xác nhận của từng thành viên.
