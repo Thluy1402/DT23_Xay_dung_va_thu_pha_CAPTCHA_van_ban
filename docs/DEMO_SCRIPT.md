@@ -31,6 +31,6 @@ Kịch bản tham khảo dài 63 giây cho phần trình bày của Quân. Khi d
 |---|---|
 |00:00–00:14|Em là Trần Thế Quân. Mỗi phiên sử dụng cùng 15 ảnh, mỗi mức nhiễu có năm ảnh. Dữ liệu chạy thử lưu riêng.|
 |00:14–00:28|Ứng dụng xáo thứ tự, đo thời gian và chấm toàn chuỗi. Người tham gia có thể rút lui trước khi xác nhận. Hệ thống không lưu nội dung họ nhập.|
-|00:28–00:42|Hai phiên đã hoàn tất, cả 30 lượt đều đúng. Dashboard đang thiếu tệp kết quả máy nên chỉ vẽ số liệu người tham gia.|
-|00:42–00:56|Khi chuyển từ nhiễu thấp sang cao, trung bình tăng khoảng 2,22 giây. Trung vị chỉ tăng khoảng 0,66 giây.|
-|00:56–01:03|Đây là kết quả sơ bộ. Hai phiên chưa đủ để xác định mức nhiễu phù hợp.|
+|00:28–00:42|Dashboard trên máy hiển thị hai phiên cục bộ. Tính thêm phiên Render, báo cáo ghi nhận 44/45 lượt đúng.|
+|00:42–00:56|Theo bảng gộp ở chương 06, từ Low đến High, trung bình tăng khoảng 1,50 giây còn trung vị giảm 31 ms.|
+|00:56–01:03|Đây là kết quả sơ bộ. Ba phiên chưa đủ để xác định mức nhiễu phù hợp.|

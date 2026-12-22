@@ -18,11 +18,11 @@ Mỗi vị trí có một kết quả cuối. Lượt hợp lệ thay thế lỗ
 
 Theo [bảng CNN trong chương 06](06_testing_results.md), kết quả trên 15 ảnh Common không phản ánh sáu lỗi xuất hiện trên toàn bộ tập test. Tỷ lệ đúng CNN giảm từ 100% ở Low xuống 99% ở High trên Full Test. Chênh lệch một điểm phần trăm này chỉ mô tả lần chạy của Trâm. Chưa có kết quả OCR trên cùng bộ ảnh.
 
-Trên 15 ảnh Common, hai phiên Human có tổng cộng 30/30 lượt đúng. CNN theo báo cáo của Trâm đạt 15/15. Tỷ lệ đúng cùng đạt 100% trên mẫu này, nhưng hai phiên chưa đủ để kết luận hai phương pháp có độ chính xác tương đương. Mỗi kết quả máy chỉ tính một lần.
+Trên 15 ảnh Common, người tham gia trả lời đúng 44/45 lượt (97,78%). Lượt còn lại là một câu bỏ trống ở mức High. CNN theo báo cáo của Trâm đạt 15/15 (100%). Chênh lệch 2,22 điểm phần trăm chỉ mô tả mẫu này. Mỗi ảnh đóng góp ba lượt ở nhóm người và một kết quả CNN.
 
-Mỗi lượt Human mất trung bình 6,78 giây. Từ Low lên High, trung bình tăng 2.224,8 ms trong khi trung vị chỉ tăng 656,5 ms. Chênh lệch này cho thấy một số lượt kéo dài ảnh hưởng đến trung bình. Mỗi mức mới có 10 lượt trên năm ảnh nên chưa thể quy toàn bộ khác biệt cho nhiễu.
+Thời gian trả lời trung bình là 6,42 giây mỗi ảnh. Từ Low đến High, trung bình tăng 1,50 giây nhưng trung vị giảm 31 ms. Với 15 lượt mỗi mức và hai môi trường kết nối, chưa thể kết luận tăng nhiễu làm người tham gia đọc chậm hơn.
 
-Thời gian người bao gồm độ trễ hiển thị, thao tác và truyền biểu mẫu cục bộ. Thời gian máy tính từ tiền xử lý đến dự đoán, loại khởi tạo và huấn luyện. Không suy diễn trực tiếp tỷ số hai thời gian thành ưu thế bảo mật. Các lượt cùng người có tương quan, thứ tự ảnh có thể gây học hoặc mỏi mắt. Mẫu nhỏ, tự nguyện và ảnh tự sinh giới hạn khả năng suy rộng ra hệ thống thực.
+Thời gian người bao gồm độ trễ hiển thị, thao tác và truyền biểu mẫu qua mạng hoặc trên máy cục bộ. Thời gian máy tính từ tiền xử lý đến dự đoán, loại khởi tạo và huấn luyện. Không suy diễn trực tiếp tỷ số hai thời gian thành ưu thế bảo mật. Các lượt cùng người có tương quan, thứ tự ảnh có thể gây học hoặc mỏi mắt. Mẫu nhỏ, tự nguyện và ảnh tự sinh giới hạn khả năng suy rộng ra hệ thống thực.
 
 ## Ba phương pháp trong dự án
 

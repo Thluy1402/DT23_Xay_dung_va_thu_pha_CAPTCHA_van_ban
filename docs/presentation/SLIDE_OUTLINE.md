@@ -41,7 +41,7 @@
 
 ### 13 · Giới hạn dữ liệu · 30 giây
 
-Trên 15 ảnh Common, phiên Human đầu tiên đúng 15/15, trung bình 6,07 giây mỗi ảnh. CNN theo báo cáo A04 cũng đúng 15/15. Q03 mới đạt 1/10 phiên mục tiêu. Một người trả lời nhiều lần nên các lượt có liên hệ với nhau.
+Trên 15 ảnh Common, ba phiên Human có 44/45 lượt đúng, trung bình 6,42 giây mỗi ảnh. CNN theo báo cáo A04 đúng 15/15. Q03 mới đạt 45/150 lượt mục tiêu. Một người trả lời nhiều lần nên các lượt có liên hệ với nhau.
 
 **Hình minh họa** — Mở Thống kê ở chế độ Chính thức và giữ nhãn chế độ trong khung hình. Nguồn ở chương 06.
 

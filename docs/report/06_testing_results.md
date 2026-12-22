@@ -37,16 +37,16 @@ Cả 15 lượt đều trống nên thời gian chỉ phản ánh thao tác gử
 
 ### Khảo sát sơ bộ trên bộ chính thức
 
-Cả hai phiên trong `data/survey/results.csv` đều có đủ 15 ID của Common PA1-v1, không có lượt trống hay lỗi kỹ thuật. Dữ liệu smoke được loại khỏi bảng này.
+Bảng gộp hai phiên cục bộ và một phiên trên Render. Cả ba phiên dùng cùng 15 ID Common PA1-v1. Nhóm đối chiếu phiên bản và checksum của manifest và Common, kiểm tra khóa trùng rồi tính lại trên từng lượt. Không tính dữ liệu chạy thử. Không có lỗi kỹ thuật hoặc lượt thiếu trong ba phiên.
 
-|Mức|Đúng|Trung bình (ms)|Trung vị (ms)|
-|---|---:|---:|---:|
-|Low|10/10|5.826,7|5.578|
-|Medium|10/10|6.454,5|6.179,5|
-|High|10/10|8.051,5|6.234,5|
-|Tổng|30/30|6.777,6|6.132,5|
+|Mức|Đúng|Bỏ trống|Tỷ lệ đúng|Trung bình (ms)|Trung vị (ms)|
+|---|---:|---:|---:|---:|---:|
+|Low|15/15|0|100%|5.761,3|5.562|
+|Medium|15/15|0|100%|6.223,9|6.125|
+|High|14/15|1|93,33%|7.263,1|5.531|
+|Tổng|44/45|1|97,78%|6.416,1|5.734|
 
-**Q03 chưa đủ mẫu.** Mới có hai phiên và 30 lượt. Số phiên không xác nhận được số người riêng biệt. Chưa có kết quả OCR để đối chiếu. Cần ít nhất 10 người riêng biệt hoàn tất 150 lượt trên cùng 15 ảnh. Nhận kết quả máy tại `evidence/ocr/results.csv` và `evidence/cnn/results.csv`, mỗi tệp đi kèm metadata. Từ Thống kê, xuất `full_test.csv`, `common.csv` cùng PNG vào thư mục riêng dưới `evidence/comparison/`. Đối chiếu mẫu số và phiên bản với nhóm trước khi trích dẫn.
+**Q03 chưa đủ mẫu.** Ba phiên đóng góp 45/150 lượt theo mục tiêu. Số phiên không xác nhận số người riêng biệt. Chưa có kết quả OCR để đối chiếu. Cần ít nhất 10 người riêng biệt hoàn tất 150 lượt trên cùng 15 ảnh. Nhận kết quả máy tại `evidence/ocr/results.csv` và `evidence/cnn/results.csv`, mỗi tệp đi kèm metadata. Từ Thống kê, xuất `full_test.csv`, `common.csv` cùng PNG vào thư mục riêng dưới `evidence/comparison/`. Đối chiếu mẫu số và phiên bản với nhóm trước khi trích dẫn.
 
 ### Bằng chứng CNN đã công bố trong nhóm
 
