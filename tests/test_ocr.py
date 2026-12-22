@@ -1,6 +1,7 @@
 import csv
 import hashlib
 import json
+import multiprocessing
 import os
 from pathlib import Path
 from unittest.mock import patch
@@ -8,7 +9,8 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from src.ocr.evaluator import _publish_no_overwrite, _rollback_owned_file, evaluate
+from src.ocr import evaluator
+from src.ocr.evaluator import _publish_no_overwrite, evaluate
 from src.ocr.recognizer import recognize
 
 EXPECTED_HEADER = [
@@ -21,6 +23,129 @@ EXPECTED_HEADER = [
     "correct",
     "duration_ms",
 ]
+
+
+def _worker_case1_replace_after_csv_created(
+    out_csv_str: str,
+    meta_path_str: str,
+    other_csv_str: str,
+    go_ev,
+    done_ev,
+    result_q,
+) -> None:
+    """Tiến trình B (Windows): tạo metadata để ép conflict và thử thay/xóa CSV ngay sau CreateFileW."""
+    if not go_ev.wait(timeout=10):
+        result_q.put({"error": "timeout waiting go_ev"})
+        done_ev.set()
+        return
+
+    out_csv = Path(out_csv_str)
+    meta_path = Path(meta_path_str)
+    other_csv = Path(other_csv_str)
+
+    meta_path.write_text("other-proc-meta", encoding="utf-8")
+    try:
+        os.replace(other_csv, out_csv)
+        replace_err = None
+    except Exception as exc:
+        replace_err = type(exc).__name__
+
+    try:
+        os.unlink(out_csv)
+        unlink_err = None
+    except Exception as exc:
+        unlink_err = type(exc).__name__
+
+    result_q.put(
+        {
+            "pid": os.getpid(),
+            "replace_err": replace_err,
+            "unlink_err": unlink_err,
+        }
+    )
+    done_ev.set()
+
+
+def _worker_case2_replace_during_rollback(
+    out_csv_str: str,
+    meta_path_str: str,
+    other_csv_str: str,
+    create_meta_ev,
+    meta_done_ev,
+    replace_ev,
+    replace_done_ev,
+    result_q,
+) -> None:
+    """Tiến trình B (Windows): tạo metadata để ép rollback, rồi thử thay/xóa CSV ngay trước CloseHandle."""
+    if not create_meta_ev.wait(timeout=10):
+        result_q.put({"error": "timeout waiting create_meta_ev"})
+        meta_done_ev.set()
+        replace_done_ev.set()
+        return
+
+    out_csv = Path(out_csv_str)
+    meta_path = Path(meta_path_str)
+    other_csv = Path(other_csv_str)
+
+    meta_path.write_text("other-proc-meta", encoding="utf-8")
+    meta_done_ev.set()
+
+    if not replace_ev.wait(timeout=10):
+        result_q.put({"error": "timeout waiting replace_ev"})
+        replace_done_ev.set()
+        return
+
+    try:
+        os.replace(other_csv, out_csv)
+        replace_err = None
+    except Exception as exc:
+        replace_err = type(exc).__name__
+
+    try:
+        os.unlink(out_csv)
+        unlink_err = None
+    except Exception as exc:
+        unlink_err = type(exc).__name__
+
+    result_q.put(
+        {
+            "pid": os.getpid(),
+            "replace_err": replace_err,
+            "unlink_err": unlink_err,
+        }
+    )
+    replace_done_ev.set()
+
+
+def _prepare_custom_eval_fixture(tmp_path: Path):
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+    common = dataset_dir / "common.csv"
+    common.write_text("sample_id\n", encoding="utf-8")
+    ok_img = dataset_dir / "S1.png"
+    Image.new("RGB", (120, 40), color="white").save(ok_img)
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+
+    fake_identity = {
+        "dataset_version": "custom-f2a",
+        "manifest": "a" * 64,
+        "common": "b" * 64,
+    }
+    test_rows = [
+        {
+            "sample_id": "S1",
+            "level": "Low",
+            "split": "test",
+            "label": "AB34K",
+            "image_path": "S1.png",
+        }
+    ]
+    return manifest, ok_img, out_dir, out_csv, fake_identity, test_rows
 
 
 @pytest.mark.parametrize(
@@ -165,7 +290,7 @@ def test_f1_reject_output_inside_official_dataset_when_manifest_is_copy(tmp_path
 
 
 def test_f2_publish_no_overwrite_raises_when_target_exists(tmp_path: Path):
-    """F2 HIGH: Không ghi đè file đích nếu file đích xuất hiện sau bước kiểm tra tồn tại."""
+    """F2 HIGH: Không ghi đè file đích nếu file đích đã tồn tại."""
     tmp_file = tmp_path / "new.tmp"
     tmp_file.write_text("new-data", encoding="utf-8")
     target = tmp_path / "results.csv"
@@ -178,20 +303,158 @@ def test_f2_publish_no_overwrite_raises_when_target_exists(tmp_path: Path):
     assert tmp_file.exists()
 
 
-def test_f2a_rollback_does_not_delete_file_created_by_other_process(tmp_path: Path):
-    """F2a HIGH: Rollback tuyệt đối không xóa file nếu (st_dev, st_ino) đã thuộc về tiến trình khác."""
-    other_proc_file = tmp_path / "results.csv"
-    other_proc_file.write_text("other-process-data", encoding="utf-8")
-    fake_owned_id = (0, 0)
+@pytest.mark.skipif(os.name != "nt", reason="Regression test khóa độc quyền NTFS dành riêng cho Windows")
+def test_f2a_multiproc_replace_blocked_after_csv_created(tmp_path: Path):
+    """F2a (Case 1, 2 tiến trình Windows): chặn tiến trình B thay/xóa CSV ngay sau CreateFileW."""
+    manifest, ok_img, out_dir, out_csv, fake_identity, test_rows = _prepare_custom_eval_fixture(tmp_path)
+    meta_path = out_csv.with_name("results.metadata.json")
+    other_csv = out_dir / "other_proc.csv"
+    other_csv.write_text("other-proc-csv", encoding="utf-8")
 
-    _rollback_owned_file(other_proc_file, fake_owned_id)
+    ctx = multiprocessing.get_context("spawn")
+    go_ev = ctx.Event()
+    done_ev = ctx.Event()
+    result_q = ctx.Queue()
 
-    assert other_proc_file.exists()
-    assert other_proc_file.read_text(encoding="utf-8") == "other-process-data"
+    proc = ctx.Process(
+        target=_worker_case1_replace_after_csv_created,
+        args=(str(out_csv), str(meta_path), str(other_csv), go_ev, done_ev, result_q),
+    )
+    proc.start()
+
+    real_set_delete = evaluator._set_delete_disposition
+    triggered = {"done": False}
+
+    def wrapped_set_delete(handle: int, delete: bool) -> None:
+        if not triggered["done"] and delete:
+            triggered["done"] = True
+            go_ev.set()
+            assert done_ev.wait(timeout=10), "Tiến trình B timeout ở Case 1"
+        real_set_delete(handle, delete)
+
+    try:
+        with (
+            patch(
+                "src.ocr.evaluator._verify_full_dataset_binding",
+                return_value=(fake_identity, test_rows, []),
+            ),
+            patch("src.ocr.evaluator.resolve_image", return_value=ok_img),
+            patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 5.0)),
+            patch("src.ocr.evaluator.read_machine", return_value=[]),
+            patch("src.ocr.evaluator.validate_table", return_value=None),
+            patch("src.ocr.evaluator._resolve_tesseract_cmd", return_value="tesseract"),
+            patch("src.ocr.evaluator.subprocess.check_output", return_value="tesseract v5.5.3\n"),
+            patch("src.ocr.evaluator._set_delete_disposition", side_effect=wrapped_set_delete),
+        ):
+            with pytest.raises(FileExistsError):
+                evaluate(manifest, {"profile": "custom"}, "run_f2a_case1", out_csv)
+    finally:
+        go_ev.set()
+        proc.join(timeout=10)
+        if proc.is_alive():
+            proc.terminate()
+            proc.join(timeout=5)
+
+    res = result_q.get(timeout=5)
+    assert res["pid"] != os.getpid()
+    assert res["replace_err"] == "PermissionError"
+    assert res["unlink_err"] == "PermissionError"
+    assert not out_csv.exists()
+    assert meta_path.read_text(encoding="utf-8") == "other-proc-meta"
+    assert other_csv.read_text(encoding="utf-8") == "other-proc-csv"
+    assert list(out_dir.glob("*.tmp")) == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Regression test khóa độc quyền NTFS dành riêng cho Windows")
+def test_f2a_multiproc_replace_blocked_during_rollback(tmp_path: Path):
+    """F2a (Case 2, 2 tiến trình Windows): chặn tiến trình B thay/xóa CSV ngay trước CloseHandle khi rollback."""
+    manifest, ok_img, out_dir, out_csv, fake_identity, test_rows = _prepare_custom_eval_fixture(tmp_path)
+    meta_path = out_csv.with_name("results.metadata.json")
+    other_csv = out_dir / "other_proc.csv"
+    other_csv.write_text("other-proc-csv", encoding="utf-8")
+
+    ctx = multiprocessing.get_context("spawn")
+    create_meta_ev = ctx.Event()
+    meta_done_ev = ctx.Event()
+    replace_ev = ctx.Event()
+    replace_done_ev = ctx.Event()
+    result_q = ctx.Queue()
+
+    proc = ctx.Process(
+        target=_worker_case2_replace_during_rollback,
+        args=(
+            str(out_csv),
+            str(meta_path),
+            str(other_csv),
+            create_meta_ev,
+            meta_done_ev,
+            replace_ev,
+            replace_done_ev,
+            result_q,
+        ),
+    )
+    proc.start()
+
+    real_set_delete = evaluator._set_delete_disposition
+    real_close = evaluator._close_win_handle
+    meta_triggered = {"done": False}
+    close_triggered = {"done": False}
+
+    def wrapped_set_delete(handle: int, delete: bool) -> None:
+        real_set_delete(handle, delete)
+        if not meta_triggered["done"] and delete:
+            meta_triggered["done"] = True
+            create_meta_ev.set()
+            assert meta_done_ev.wait(timeout=10), "Tiến trình B timeout khi tạo metadata"
+
+    def wrapped_close(handle: int) -> None:
+        if not close_triggered["done"]:
+            close_triggered["done"] = True
+            replace_ev.set()
+            assert replace_done_ev.wait(timeout=10), "Tiến trình B timeout khi thử thay CSV"
+        real_close(handle)
+
+    try:
+        with (
+            patch(
+                "src.ocr.evaluator._verify_full_dataset_binding",
+                return_value=(fake_identity, test_rows, []),
+            ),
+            patch("src.ocr.evaluator.resolve_image", return_value=ok_img),
+            patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 5.0)),
+            patch("src.ocr.evaluator.read_machine", return_value=[]),
+            patch("src.ocr.evaluator.validate_table", return_value=None),
+            patch("src.ocr.evaluator._resolve_tesseract_cmd", return_value="tesseract"),
+            patch("src.ocr.evaluator.subprocess.check_output", return_value="tesseract v5.5.3\n"),
+            patch("src.ocr.evaluator._set_delete_disposition", side_effect=wrapped_set_delete),
+            patch("src.ocr.evaluator._close_win_handle", side_effect=wrapped_close),
+        ):
+            with pytest.raises(FileExistsError):
+                evaluate(manifest, {"profile": "custom"}, "run_f2a_case2", out_csv)
+    finally:
+        create_meta_ev.set()
+        replace_ev.set()
+        proc.join(timeout=10)
+        if proc.is_alive():
+            proc.terminate()
+            proc.join(timeout=5)
+
+    res = result_q.get(timeout=5)
+    assert res["pid"] != os.getpid()
+    assert res["replace_err"] == "PermissionError"
+    assert res["unlink_err"] == "PermissionError"
+    assert not out_csv.exists()
+    assert meta_path.read_text(encoding="utf-8") == "other-proc-meta"
+    assert other_csv.read_text(encoding="utf-8") == "other-proc-csv"
+    assert list(out_dir.glob("*.tmp")) == []
+
+    # Sau khi rollback đóng handle, đường dẫn CSV không bị kẹt khóa
+    out_csv.write_text("later-ok", encoding="utf-8")
+    assert out_csv.read_text(encoding="utf-8") == "later-ok"
 
 
 def test_f2b_temp_unlink_failure_does_not_leave_csv_without_metadata(tmp_path: Path):
-    """F2b MEDIUM: Nếu unlink file tạm thất bại sau khi link, bộ CSV + metadata vẫn công bố nhất quán."""
+    """F2b MEDIUM: Nếu unlink file tạm thất bại sau khi công bố, bộ CSV + metadata vẫn nhất quán."""
     dataset_dir = tmp_path / "dataset"
     dataset_dir.mkdir()
     manifest = dataset_dir / "manifest.csv"
@@ -233,8 +496,13 @@ def test_f2b_temp_unlink_failure_does_not_leave_csv_without_metadata(tmp_path: P
     ):
         evaluate(manifest, {"profile": "custom"}, "run_f2b", out_csv)
 
+    meta_path = out_csv.with_name("results.metadata.json")
     assert out_csv.exists()
-    assert out_csv.with_name("results.metadata.json").exists()
+    assert meta_path.exists()
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["publication_status"] == "COMPLETE"
+    assert meta["artifacts"]["csv"]["filename"] == out_csv.name
+    assert meta["artifacts"]["csv"]["sha256"] == meta["results_csv_sha256"]
 
 
 def test_f3_cleanup_first_temp_when_second_temp_creation_fails(tmp_path: Path):
@@ -249,9 +517,7 @@ def test_f3_cleanup_first_temp_when_second_temp_creation_fails(tmp_path: Path):
     out_csv = out_dir / "results.csv"
 
     created_temps: list[Path] = []
-    real_create = __import__(
-        "src.ocr.evaluator", fromlist=["_create_unique_temp"]
-    )._create_unique_temp
+    real_create = evaluator._create_unique_temp
 
     def flaky_create(parent: Path, prefix: str, suffix: str) -> Path:
         if len(created_temps) == 1:
@@ -331,6 +597,9 @@ def test_f4_distinguish_image_error_from_engine_error(tmp_path: Path):
     err_log = out_csv.with_name("results.errors.log").read_text(encoding="utf-8")
     assert "[IMAGE_ERROR]" in err_log
     assert "[ENGINE_ERROR]" in err_log
+    meta = json.loads(out_csv.with_name("results.metadata.json").read_text(encoding="utf-8"))
+    assert meta["publication_status"] == "COMPLETE"
+    assert meta["artifacts"]["error_log"]["filename"] == "results.errors.log"
 
 
 def test_f4_corrupt_png_classified_as_image_error(tmp_path: Path):

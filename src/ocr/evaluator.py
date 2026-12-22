@@ -30,6 +30,53 @@ EXPECTED_HEADER = [
     "duration_ms",
 ]
 
+if os.name == "nt":
+    import ctypes
+    from ctypes import wintypes
+
+    _GENERIC_WRITE = 0x40000000
+    _DELETE = 0x00010000
+    _CREATE_NEW = 1
+    _FILE_ATTRIBUTE_NORMAL = 0x80
+    _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+    _ERROR_FILE_EXISTS = 80
+    _ERROR_ALREADY_EXISTS = 183
+    _FILE_DISPOSITION_INFO_CLASS = 4
+
+    class _FILE_DISPOSITION_INFO(ctypes.Structure):
+        _fields_ = [("DeleteFile", ctypes.c_ubyte)]
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _kernel32.CreateFileW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    _kernel32.CreateFileW.restype = wintypes.HANDLE
+    _kernel32.WriteFile.argtypes = [
+        wintypes.HANDLE,
+        wintypes.LPCVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        wintypes.LPVOID,
+    ]
+    _kernel32.WriteFile.restype = wintypes.BOOL
+    _kernel32.FlushFileBuffers.argtypes = [wintypes.HANDLE]
+    _kernel32.FlushFileBuffers.restype = wintypes.BOOL
+    _kernel32.SetFileInformationByHandle.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    ]
+    _kernel32.SetFileInformationByHandle.restype = wintypes.BOOL
+    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _kernel32.CloseHandle.restype = wintypes.BOOL
+
 
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -85,29 +132,155 @@ def _create_unique_temp(parent: Path, prefix: str, suffix: str) -> Path:
         return Path(tmp.name)
 
 
-def _publish_no_overwrite(tmp_path: Path, target_path: Path) -> tuple[int, int]:
-    """F2a/F2b: Tạo hard link nguyên tử không ghi đè và trả về (st_dev, st_ino) để định danh quyền sở hữu.
+def _win_long_path(path: Path) -> str:
+    resolved = str(path.resolve())
+    if len(resolved) >= 240 and not resolved.startswith("\\\\?\\"):
+        return "\\\\?\\" + resolved
+    return resolved
 
-    Không xóa tmp_path tại đây để tránh lỗi dọn file tạm làm rollback không nhất quán giữa CSV và metadata.
+
+def _set_delete_disposition(handle: int, delete: bool) -> None:
+    """Bật/tắt cờ xóa khi đóng trên chính handle độc quyền NTFS (không thao tác theo đường dẫn)."""
+    if os.name != "nt":
+        raise NotImplementedError("Chỉ hỗ trợ Windows NTFS.")
+    info = _FILE_DISPOSITION_INFO(1 if delete else 0)
+    ok = _kernel32.SetFileInformationByHandle(
+        handle,
+        _FILE_DISPOSITION_INFO_CLASS,
+        ctypes.byref(info),
+        ctypes.sizeof(info),
+    )
+    if not ok:
+        err = ctypes.get_last_error()
+        raise OSError(err, ctypes.FormatError(err))
+
+
+def _close_win_handle(handle: int) -> None:
+    if os.name != "nt":
+        raise NotImplementedError("Chỉ hỗ trợ Windows NTFS.")
+    _kernel32.CloseHandle(handle)
+
+
+def _create_exclusive_win_file(target_path: Path) -> int:
+    """Tạo file mới và giữ khóa độc quyền (dwShareMode=0) trong cùng 1 syscall."""
+    if os.name != "nt":
+        raise NotImplementedError("Chỉ hỗ trợ Windows NTFS.")
+    handle = _kernel32.CreateFileW(
+        _win_long_path(target_path),
+        _GENERIC_WRITE | _DELETE,
+        0,
+        None,
+        _CREATE_NEW,
+        _FILE_ATTRIBUTE_NORMAL,
+        None,
+    )
+    if handle is None or handle == _INVALID_HANDLE_VALUE:
+        err = ctypes.get_last_error()
+        if err in (_ERROR_FILE_EXISTS, _ERROR_ALREADY_EXISTS):
+            raise FileExistsError(
+                f"Phát hiện file đích đã tồn tại, hủy để tránh ghi đè: {target_path}"
+            )
+        raise OSError(err, ctypes.FormatError(err), str(target_path))
+    return int(handle)
+
+
+def _write_and_flush_win_handle(handle: int, src_path: Path) -> None:
+    with src_path.open("rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            offset = 0
+            while offset < len(chunk):
+                written = wintypes.DWORD(0)
+                data = chunk if offset == 0 else chunk[offset:]
+                ok = _kernel32.WriteFile(
+                    handle,
+                    data,
+                    len(data),
+                    ctypes.byref(written),
+                    None,
+                )
+                if not ok:
+                    err = ctypes.get_last_error()
+                    raise OSError(err, ctypes.FormatError(err))
+                if written.value == 0:
+                    raise OSError("WriteFile ghi được 0 byte.")
+                offset += written.value
+    if not _kernel32.FlushFileBuffers(handle):
+        err = ctypes.get_last_error()
+        raise OSError(err, ctypes.FormatError(err))
+
+
+def _publish_bundle_windows(plan: list[tuple[Path, Path]]) -> None:
+    """F2a: Công bố cả bộ (error_log -> csv -> metadata) bằng handle độc quyền NTFS.
+
+    Không còn tạo hard link, kiểm tra inode hay xóa file đích theo đường dẫn nên tránh TOCTOU:
+    - Khi đang giữ handle với dwShareMode=0, tiến trình khác không thể thay thế/xóa/ghi đè.
+    - Rollback chỉ đóng handle đang bật DeleteFile=True để NTFS xóa đúng file object của phiên này.
+    - Chỉ khi mọi file đã ghi và flush đủ mới tắt DeleteFile=False rồi đóng (metadata đóng cuối cùng).
     """
+    opened: list[tuple[int, Path]] = []
+    disarmed: list[int] = []
     try:
-        os.link(tmp_path, target_path)
-    except FileExistsError as exc:
-        raise FileExistsError(
-            f"Phát hiện file đích vừa xuất hiện trước khi công bố, hủy để tránh ghi đè: {target_path}"
-        ) from exc
-    st = os.lstat(target_path)
-    return (st.st_dev, st.st_ino)
+        for _, target_path in plan:
+            handle = _create_exclusive_win_file(target_path)
+            opened.append((handle, target_path))
+            _set_delete_disposition(handle, delete=True)
+
+        for (src_path, _), (handle, _) in zip(plan, opened):
+            _write_and_flush_win_handle(handle, src_path)
+
+        for handle, _ in opened:
+            _set_delete_disposition(handle, delete=False)
+            disarmed.append(handle)
+    except BaseException:
+        for handle in reversed(disarmed):
+            try:
+                _set_delete_disposition(handle, delete=True)
+            except OSError:
+                pass
+        for handle, _ in reversed(opened):
+            _close_win_handle(handle)
+        raise
+    else:
+        for handle, _ in opened:
+            _close_win_handle(handle)
 
 
-def _rollback_owned_file(target_path: Path, expected_id: tuple[int, int]) -> None:
-    """F2a: Chỉ xóa file nếu đúng là file do chính phiên chạy hiện tại tạo (khớp st_dev, st_ino)."""
-    try:
-        st = os.lstat(target_path)
-    except FileNotFoundError:
-        return
-    if (st.st_dev, st.st_ino) == expected_id:
-        target_path.unlink(missing_ok=True)
+def _publish_bundle_posix(plan: list[tuple[Path, Path]]) -> None:
+    """Fallback POSIX: công bố theo thứ tự (error_log -> csv -> metadata) bằng O_CREAT|O_EXCL.
+
+    Không ghi đè và không xóa file đích theo đường dẫn để tránh TOCTOU; phiên chạy chỉ coi là
+    hoàn tất khi metadata.json mang publication_status='COMPLETE' và khớp SHA-256 của mọi artifact.
+    """
+    for src_path, target_path in plan:
+        fd = os.open(
+            str(target_path),
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o644,
+        )
+        with os.fdopen(fd, "wb") as dst:
+            with src_path.open("rb") as src:
+                while True:
+                    chunk = src.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+
+
+def _publish_bundle_exclusive(plan: list[tuple[Path, Path]]) -> None:
+    if os.name == "nt":
+        _publish_bundle_windows(plan)
+    else:
+        _publish_bundle_posix(plan)
+
+
+def _publish_no_overwrite(tmp_path: Path, target_path: Path) -> None:
+    """Công bố 1 file an toàn không ghi đè, không xóa file tạm (F2b) và không xóa file đích theo đường dẫn."""
+    _publish_bundle_exclusive([(tmp_path, target_path)])
 
 
 def _decode_image(img_path: Path) -> Image.Image:
@@ -289,7 +462,6 @@ def evaluate(
 
     # F3: Quản lý file tạm ngay trong try...except để dọn sạch kể cả khi lần tạo file tạm sau bị lỗi
     session_temps: list[Path] = []
-    published: list[tuple[Path, tuple[int, int]]] = []
 
     try:
         tmp_csv = _create_unique_temp(output.parent, f".{output.stem}_", ".csv.tmp")
@@ -314,10 +486,25 @@ def evaluate(
             parsed = read_machine(f, "OCR", test_rows)
         validate_table(parsed, "machine", manifest=test_rows, common=common_rows)
 
+        if tmp_err is not None:
+            tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
+
         tess_cmd = _resolve_tesseract_cmd(cfg)
         tess_ver = subprocess.check_output([tess_cmd, "--version"], text=True).splitlines()[0]
 
+        csv_sha256 = _sha256_file(tmp_csv)
+        artifacts: dict[str, dict[str, str]] = {
+            "csv": {"filename": output.name, "sha256": csv_sha256},
+        }
+        if tmp_err is not None:
+            artifacts["error_log"] = {
+                "filename": error_log_path.name,
+                "sha256": _sha256_file(tmp_err),
+            }
+
         metadata = {
+            "publication_status": "COMPLETE",
+            "artifacts": artifacts,
             "dataset_identity": local_identity,
             "manifest_sha256": _sha256_file(manifest),
             "common_sha256": _sha256_file(manifest.parent / "common.csv"),
@@ -325,7 +512,7 @@ def evaluate(
             "run_id": run_id,
             "total_rows": len(results),
             "technical_errors": len(errors),
-            "results_csv_sha256": _sha256_file(tmp_csv),
+            "results_csv_sha256": csv_sha256,
             "ocr_config": cfg,
             "timing_note": "Đo bằng time.perf_counter() sau giải mã PNG vào bộ nhớ, trước chuyển ảnh xám và tiền xử lý (bao gồm thời gian gọi tiến trình con Tesseract).",
             "environment": {
@@ -337,22 +524,15 @@ def evaluate(
         }
         tmp_meta.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
+        # F2a: Công bố error_log -> csv -> metadata (metadata đóng cuối cùng làm commit record)
+        publish_plan: list[tuple[Path, Path]] = []
         if tmp_err is not None:
-            tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
+            publish_plan.append((tmp_err, error_log_path))
+        publish_plan.append((tmp_csv, output))
+        publish_plan.append((tmp_meta, metadata_path))
 
-        # F2a: Công bố toàn bộ bằng os.link và lưu (st_dev, st_ino) để rollback không xóa nhầm file tiến trình khác
-        csv_id = _publish_no_overwrite(tmp_csv, output)
-        published.append((output, csv_id))
-
-        meta_id = _publish_no_overwrite(tmp_meta, metadata_path)
-        published.append((metadata_path, meta_id))
-
-        if tmp_err is not None:
-            err_id = _publish_no_overwrite(tmp_err, error_log_path)
-            published.append((error_log_path, err_id))
-    except Exception:
-        for path, owned_id in reversed(published):
-            _rollback_owned_file(path, owned_id)
+        _publish_bundle_exclusive(publish_plan)
+    except BaseException:
         for p in session_temps:
             try:
                 if p.exists():
