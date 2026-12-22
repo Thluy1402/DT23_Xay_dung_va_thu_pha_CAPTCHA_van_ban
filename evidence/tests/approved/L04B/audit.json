@@ -1,0 +1,105 @@
+{
+  "identity": {
+    "contract_version": "1.0.0",
+    "profile": "full",
+    "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+    "manifest_sha256": "a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998",
+    "common_sha256": "1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae"
+  },
+  "versions": {
+    "pillow": "13.0.0",
+    "pytesseract": "0.3.13",
+    "torch": "2.12.1+cpu",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2",
+    "streamlit": "1.68.0",
+    "pytest": "9.2.0",
+    "packaging": "26.4",
+    "altair": "6.4.0",
+    "anyio": "4.16.0",
+    "attrs": "26.1.0",
+    "certifi": "2026.11.20",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "colorama": "0.4.6",
+    "contourpy": "1.3.3",
+    "cycler": "0.12.1",
+    "filelock": "4.6.1",
+    "fonttools": "4.69.1",
+    "fsspec": "2026.9.0",
+    "h11": "0.16.0",
+    "idna": "3.22",
+    "iniconfig": "2.3.1",
+    "itsdangerous": "2.2.0",
+    "jinja2": "3.1.6",
+    "jsonschema": "4.26.0",
+    "jsonschema-specifications": "2025.9.1",
+    "kiwisolver": "1.5.1",
+    "markupsafe": "3.0.4",
+    "mpmath": "1.3.0",
+    "narwhals": "2.31.0",
+    "networkx": "3.6.1",
+    "pluggy": "1.7.0",
+    "protobuf": "7.37.1",
+    "pyarrow": "26.0.1",
+    "pydeck": "0.9.4",
+    "pygments": "2.21.0",
+    "pyparsing": "3.3.4",
+    "python-dateutil": "4.0.0",
+    "python-multipart": "0.0.37",
+    "referencing": "0.37.0",
+    "requests": "2.34.2",
+    "rpds-py": "2026.9.1",
+    "setuptools": "65.5.0",
+    "starlette": "1.11.2",
+    "sympy": "1.14.0",
+    "typing_extensions": "4.16.0",
+    "tzdata": "2026.6",
+    "urllib3": "2.8.1",
+    "uvicorn": "0.58.0",
+    "watchdog": "7.1.1",
+    "websockets": "17.4"
+  },
+  "outputs": {
+    "common.csv": [
+      659,
+      "4c8d2a995c942f4e4d0b6d47666777b86dfb62d07b6215d32e08aadbb110b6b7"
+    ],
+    "common.png": [
+      115481,
+      "667779838c262c83a98147798caef5ebeba4c93a906953fc8bd4ce943187ef3e"
+    ],
+    "full_test.csv": [
+      491,
+      "c0895df92cc16ee16d2b0c1c2c1ef2437fdb37aa6bbdbf33068da99bfafc059e"
+    ],
+    "full_test.png": [
+      94061,
+      "e55d6e50cc757661dfaa2f74d3309b4b360382742b2c8c46e0d60913b31cec2e"
+    ]
+  },
+  "paired_deltas": {
+    "OCR": {
+      "paired_sources": 500,
+      "correct_high_minus_low": -35.0,
+      "duration_ms_high_minus_low": -1.6213482000000006
+    },
+    "CNN": {
+      "paired_sources": 500,
+      "correct_high_minus_low": -1.0,
+      "duration_ms_high_minus_low": 0.07007200000000001
+    }
+  },
+  "sha256": {
+    "results_v3.csv": "43c927d71ef284e6634759e9f248140ace68353aaa262b5a25b718a49a522667",
+    "results_v3.metadata.json": "9809dd9e0444b9828400cc0b3ae7ddd63a43b6b9c13f8ed74950b63627024ccf",
+    "Human-FINAL-v2.zip": "07ab1356f1a68d8f47dbc8244ec8e850a106d8046b11a8d1fd2fb52eba5e1360",
+    "L05_cnn_handoff.zip": "7dabfccb7530f71443e9f25e73370567e7723ac25a0aba6af90db49c4c9cb434",
+    "manifest.csv": "a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998",
+    "metadata.json": "9b68c39b6700b4b4bfb069895e5179323389e8874f68fe04e3028a21ef5bb2d8",
+    "common.csv": "1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae",
+    "cnn_best.pt": "713cc2587b3eacca601615e73b1845d64d27116540b3bf59ae4ee2020f82e509",
+    "results.csv": "04b42b78a6a48661b01dbf2e23b1e18b6adadc7fdff0bbd991de562f6b684b4c"
+  }
+}

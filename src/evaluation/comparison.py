@@ -14,9 +14,20 @@ from src.survey.storage import read_table, write_table
 from src.survey.bundle import digest, counters
 from src.survey.ledger import uid
 from src.evaluation.metrics import FIELDS, summarize
+from src.evaluation.ocr_bundle import verify_ocr
 
 
-def verified_input(body, meta, method, identity, data, selection):
+def verified_input(body, meta, method, identity, data, selection, *, path=None, raw_metadata=None):
+    """For OCR, caller snapshots are consistency assertions only."""
+    if method == 'OCR':
+        if path is None or raw_metadata is None:
+            raise ValueError('OCR requires the complete on-disk bundle')
+        return _read_machine(path, method, identity, data, selection,
+                             expected=(body, raw_metadata, meta))[0]
+    return _validate_rows(body, meta, method, identity, data, selection)
+
+
+def _validate_rows(body, meta, method, identity, data, selection):
     if not isinstance(meta, dict) or meta.get('method') != method:
         raise ValueError('Wrong or absent method')
     require_same_dataset(identity, meta.get('dataset_identity', meta))
@@ -41,9 +52,33 @@ def verified_input(body, meta, method, identity, data, selection):
     return rows
 
 
+def _unique_keys(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('Duplicate metadata key')
+    return result
+
+
+def _read_machine(path, method, identity, data, selection, *, expected=None):
+    sidecar = path.with_suffix('.metadata.json')
+    if path.is_symlink() or sidecar.is_symlink():
+        raise ValueError('Redirected machine artifacts')
+    raw = sidecar.read_bytes()
+    meta = json.loads(raw, object_pairs_hook=_unique_keys)
+    body = path.read_bytes()
+    if expected is not None:
+        csv_snapshot, raw_snapshot, supplied = expected
+        if (body != csv_snapshot or raw != raw_snapshot
+                or json.dumps(meta, sort_keys=True) != json.dumps(supplied, sort_keys=True)):
+            raise ValueError('Caller snapshot differs from machine artifacts')
+    rows = _validate_rows(body, meta, method, identity, data, selection)
+    if method == 'OCR':
+        verify_ocr(path, raw, body, meta, identity, rows, data)
+    return rows, meta
+
+
 def load_results(path, method, identity, data, selection):
-    meta = json.loads(path.with_suffix('.metadata.json').read_bytes())
-    return verified_input(path.read_bytes(), meta, method, identity, data, selection)
+    return _read_machine(path, method, identity, data, selection)[0]
 
 
 def read_batch(path, identity, data, selection):
@@ -193,9 +228,19 @@ def compare(manifest: Path, common: Path, human: Path, ocr: Path, cnn: Path,
     results = {'Human': []}
     audit = dict(dataset_identity=identity, exports=[], machines={}, withdrawals=0)
     for method, path in [('OCR',ocr), ('CNN',cnn)]:
-        meta = json.loads(path.with_suffix('.metadata.json').read_bytes())
-        results[method] = verified_input(path.read_bytes(), meta, method, identity, data, selection)
+        results[method], meta = _read_machine(path, method, identity, data, selection)
         audit['machines'][method] = {k:meta[k] for k in ('method','run_id','results_csv_sha256')}
+        if method == 'CNN':
+            checkpoint = meta.get('checkpoint_sha256')
+            details = meta.get('checkpoint')
+            if (not isinstance(checkpoint, str) or not re.fullmatch('[0-9a-f]{64}', checkpoint)
+                    or not isinstance(details, dict) or details.get('sha256') != checkpoint
+                    or details.get('train_manifest_sha256') != identity['manifest_sha256']):
+                raise ValueError('CNN checkpoint or training manifest mismatch')
+            audit['machines'][method]['checkpoint_sha256'] = checkpoint
+            if {r['sample_id'] for r in results[method]} != {
+                    r['sample_id'] for r in data if r['split'] == 'test'}:
+                raise ValueError('CNN test set mismatch')
     paths = human if isinstance(human, (tuple,list)) else [human]
     results['Human'], registry, audit['exports'], totals = merge_batches(
         paths, identity, data, selection)

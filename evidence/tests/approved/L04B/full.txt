@@ -1,0 +1,8 @@
+..............................................................s......... [ 29%]
+....................................................................s... [ 59%]
+........................................................................ [ 88%]
+...........................                                              [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_common.py:159: Symlink creation unavailable
+SKIPPED [1] tests\test_integration.py:110: TC16: no independent coordinator sessions and verified_people
+241 passed, 2 skipped in 195.30s (0:03:15)
