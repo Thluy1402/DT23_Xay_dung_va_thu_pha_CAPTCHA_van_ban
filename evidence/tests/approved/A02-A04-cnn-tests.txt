@@ -1,23 +1,27 @@
-﻿# A02-A04 · CNN Unit & Integration Test Evidence (TC09-TC11 + L04A)
+# A02-A05 · CNN Unit, Integration & Hardening Test Evidence (TC09-TC11 + L04A + PR #5 Review)
 # Command: python -m pytest -v tests/test_cnn.py
 # Full manifest SHA-256: a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998
 # Smoke manifest SHA-256: c0b33ba298a5b2910a947f37b49e7c3a05b8e82bff3168bee8399161bd925b98
 
 ============================= test session starts =============================
-platform win32 -- Python 3.13.14, pytest-9.2.0, pluggy-1.7.0 -- <VENV_PYTHON>
+platform win32 -- Python 3.11.0, pytest-9.2.0, pluggy-1.7.0 -- <VENV_PYTHON>
 cachedir: .pytest_cache
 rootdir: <REPO_ROOT>
 plugins: anyio-4.16.0
-collecting ... collected 9 items
+collecting ... collected 13 items
 
-tests/test_cnn.py::test_tc09 PASSED                                      [ 11%]
-tests/test_cnn.py::test_tc09_alphabet_encoding_and_validation PASSED     [ 22%]
-tests/test_cnn.py::test_tc10 PASSED                                      [ 33%]
-tests/test_cnn.py::test_tc10_evaluator_and_incompatible_checkpoints PASSED [ 44%]
-tests/test_cnn.py::test_tc10_missing_or_corrupt_test_image_stops_before_eval PASSED [ 55%]
-tests/test_cnn.py::test_tc11 PASSED                                      [ 66%]
-tests/test_cnn.py::test_tc11_adversarial_manifest_and_common_cases PASSED [ 77%]
-tests/test_cnn.py::test_tc11_train_never_accesses_test_and_is_reproducible PASSED [ 88%]
-tests/test_cnn.py::test_tc10_dataset_identity_cross_check_and_read_machine PASSED [100%]
+tests/test_cnn.py::test_tc09 PASSED                                      [  7%]
+tests/test_cnn.py::test_tc09_alphabet_encoding_and_validation PASSED     [ 15%]
+tests/test_cnn.py::test_tc10 PASSED                                      [ 23%]
+tests/test_cnn.py::test_tc10_evaluator_and_incompatible_checkpoints PASSED [ 30%]
+tests/test_cnn.py::test_tc10_missing_or_corrupt_test_image_stops_before_eval PASSED [ 38%]
+tests/test_cnn.py::test_tc11 PASSED                                      [ 46%]
+tests/test_cnn.py::test_tc11_adversarial_manifest_and_common_cases PASSED [ 53%]
+tests/test_cnn.py::test_tc11_train_never_accesses_test_and_is_reproducible PASSED [ 61%]
+tests/test_cnn.py::test_tc10_dataset_identity_cross_check_and_read_machine PASSED [ 69%]
+tests/test_cnn.py::test_regression_rejects_missing_or_corrupt_checkpoint_identity PASSED [ 76%]
+tests/test_cnn.py::test_regression_rejects_mismatched_checksum_and_incompatible_dataset PASSED [ 84%]
+tests/test_cnn.py::test_regression_forbids_skip_identity_on_official_full_cli_and_api PASSED [ 92%]
+tests/test_cnn.py::test_tc10_writes_evaluation_run_metadata_and_checksums PASSED [100%]
 
-============================= 9 passed in 17.52s ==============================
+============================= 13 passed in 41.84s =============================

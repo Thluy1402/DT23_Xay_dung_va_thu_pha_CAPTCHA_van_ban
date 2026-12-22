@@ -10,9 +10,12 @@ AI assistance: Codex generated INIT01 under Lũy's direction; Trâm and Antigrav
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import shutil
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -528,3 +531,226 @@ def test_tc10_dataset_identity_cross_check_and_read_machine(
     }
     with pytest.raises(ValueError, match="mismatch"):
         evaluate(manifest, cfg, ckpt, "smoke_bad_id", tmp_path / "bad.csv", dataset_meta=full_id)
+
+
+# ---------------------------------------------------------------------------
+# PR #5 Hardening Regression Tests · Identity, Checksums & Run Metadata
+# ---------------------------------------------------------------------------
+
+
+def test_regression_rejects_missing_or_corrupt_checkpoint_identity(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+) -> None:
+    """Từ chối checkpoint thiếu hoặc sai kiểu dataset_identity khi đánh giá có xác minh identity."""
+    manifest, _ = smoke_lab
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copy2(CAPTCHA_CONFIG_PATH, tmp_path / "config" / "captcha.json")
+    smoke_id = dataset_identity("smoke")
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    ckpt_no_id = tmp_path / "models" / "smoke_no_id.pt"
+    train(manifest, cfg, ckpt_no_id)
+
+    with pytest.raises(RuntimeError, match="missing required dataset_identity"):
+        evaluate(
+            manifest,
+            cfg,
+            ckpt_no_id,
+            "reg_missing_id",
+            tmp_path / "evidence" / "missing_id.csv",
+            dataset_meta=smoke_id,
+        )
+
+    payload = torch.load(ckpt_no_id, map_location="cpu", weights_only=True)
+    payload["dataset_identity"] = "not-a-dict"
+    ckpt_bad_type = tmp_path / "models" / "smoke_bad_type.pt"
+    torch.save(payload, ckpt_bad_type)
+
+    with pytest.raises(RuntimeError, match="missing required dataset_identity"):
+        evaluate(
+            manifest,
+            cfg,
+            ckpt_bad_type,
+            "reg_bad_type_with_meta",
+            tmp_path / "evidence" / "bad_type_1.csv",
+            dataset_meta=smoke_id,
+        )
+    with pytest.raises(RuntimeError, match="invalid dataset_identity"):
+        evaluate(
+            manifest,
+            cfg,
+            ckpt_bad_type,
+            "reg_bad_type_no_meta",
+            tmp_path / "evidence" / "bad_type_2.csv",
+        )
+
+
+def test_regression_rejects_mismatched_checksum_and_incompatible_dataset(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+) -> None:
+    """Từ chối manifest_sha256 sai/thiếu trong checkpoint, phiên bản identity sai, và dataset_meta giả mạo."""
+    manifest, common = smoke_lab
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copy2(CAPTCHA_CONFIG_PATH, tmp_path / "config" / "captcha.json")
+    smoke_id = dataset_identity("smoke")
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    ckpt = tmp_path / "models" / "smoke_checked.pt"
+    train(manifest, cfg, ckpt, dataset_meta=smoke_id)
+    base_payload = torch.load(ckpt, map_location="cpu", weights_only=True)
+
+    # 1. Missing or mismatched manifest_sha256 inside checkpoint
+    payload_no_hash = dict(base_payload)
+    payload_no_hash.pop("manifest_sha256", None)
+    ckpt_no_hash = tmp_path / "models" / "no_hash.pt"
+    torch.save(payload_no_hash, ckpt_no_hash)
+    with pytest.raises(RuntimeError, match="manifest_sha256"):
+        evaluate(manifest, cfg, ckpt_no_hash, "reg_no_hash", tmp_path / "out_no_hash.csv", dataset_meta=smoke_id)
+
+    payload_wrong_hash = dict(base_payload)
+    payload_wrong_hash["manifest_sha256"] = "0" * 64
+    ckpt_wrong_hash = tmp_path / "models" / "wrong_hash.pt"
+    torch.save(payload_wrong_hash, ckpt_wrong_hash)
+    with pytest.raises(RuntimeError, match="manifest_sha256"):
+        evaluate(manifest, cfg, ckpt_wrong_hash, "reg_wrong_hash", tmp_path / "out_wrong_hash.csv")
+
+    # 2. Wrong dataset_version inside checkpoint dataset_identity (even when manifest_sha256 matches)
+    payload_bad_ver = dict(base_payload)
+    payload_bad_ver["dataset_identity"] = {**smoke_id, "dataset_version": "smoke-wrongversion"}
+    ckpt_bad_ver = tmp_path / "models" / "bad_ver.pt"
+    torch.save(payload_bad_ver, ckpt_bad_ver)
+    with pytest.raises(ValueError, match="dataset_version mismatch"):
+        evaluate(manifest, cfg, ckpt_bad_ver, "reg_bad_ver", tmp_path / "out_bad_ver.csv", dataset_meta=smoke_id)
+
+    # 3. Caller-supplied dataset_meta does not match actual manifest / common.csv
+    full_id = {
+        "contract_version": "1.0.0",
+        "profile": "full",
+        "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+        "manifest_sha256": "a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998",
+        "common_sha256": "1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae",
+    }
+    with pytest.raises(ValueError, match="manifest_sha256 mismatch"):
+        train(manifest, cfg, tmp_path / "models" / "forged_full_train.pt", dataset_meta=full_id)
+    with pytest.raises(ValueError, match="manifest_sha256 mismatch"):
+        evaluate(manifest, cfg, ckpt, "reg_forged_full", tmp_path / "out_forged_full.csv", dataset_meta=full_id)
+
+    # Forge manifest checksum into dataset_meta -> rejected by immutable _reference check
+    forged_meta = {**smoke_id, "manifest_sha256": "f" * 64}
+    with pytest.raises(ValueError, match="manifest_sha256 mismatch"):
+        train(manifest, cfg, tmp_path / "models" / "forged_meta.pt", dataset_meta=forged_meta)
+
+    # Tamper sibling common.csv while passing valid smoke_id -> rejected in train() and evaluate()
+    orig_common = common.read_bytes()
+    common.write_bytes(orig_common + b"\n")
+    try:
+        with pytest.raises(ValueError, match="common_sha256 mismatch"):
+            train(manifest, cfg, tmp_path / "models" / "tampered_common_train.pt", dataset_meta=smoke_id)
+        with pytest.raises(ValueError, match="common_sha256 mismatch"):
+            evaluate(manifest, cfg, ckpt, "reg_tampered_common", tmp_path / "out_tampered_common.csv", dataset_meta=smoke_id)
+    finally:
+        common.write_bytes(orig_common)
+
+
+def test_regression_forbids_skip_identity_on_official_full_cli_and_api(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Không cho phép --skip-identity trên CLI và ép xác minh full ở cả lời gọi trực tiếp train()/evaluate()."""
+    manifest, common = smoke_lab
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    # 1. CLI must reject --skip-identity in both train and evaluator modules
+    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
+    for module_name in ("src.cnn.train", "src.cnn.evaluator"):
+        proc = subprocess.run(
+            [sys.executable, "-m", module_name, "--skip-identity"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode != 0
+        assert "unrecognized arguments: --skip-identity" in proc.stderr
+
+    # 2. Direct API calls on canonical full manifest cannot bypass dataset_identity("full")
+    full_manifest = tmp_path / "data" / "captchas" / "manifest.csv"
+    full_common = tmp_path / "data" / "captchas" / "common.csv"
+    shutil.copy2(manifest, full_manifest)
+    shutil.copy2(common, full_common)
+    ckpt_no_id = tmp_path / "models" / "smoke_no_id.pt"
+    train(manifest, cfg, ckpt_no_id)
+
+    seen_profiles: list[str] = []
+
+    def spy_fail_full(profile: str) -> dict[str, str]:
+        seen_profiles.append(profile)
+        raise ValueError("dataset: rejected non-official files at canonical full path")
+
+    monkeypatch.setattr(cnn_train_module, "dataset_identity", spy_fail_full)
+    with pytest.raises(ValueError, match="rejected non-official"):
+        train(full_manifest, cfg, tmp_path / "models" / "official_bypass.pt")
+    with pytest.raises(ValueError, match="rejected non-official"):
+        evaluate(full_manifest, cfg, ckpt_no_id, "official_bypass", tmp_path / "evidence" / "cnn" / "results.csv")
+    assert seen_profiles == ["full", "full"]
+
+    # Even targeting official results.csv using smoke manifest is forced through full verification and rejected
+    with pytest.raises(ValueError, match="rejected non-official"):
+        evaluate(manifest, cfg, ckpt_no_id, "official_target", tmp_path / "evidence" / "cnn" / "results.csv")
+
+
+def test_tc10_writes_evaluation_run_metadata_and_checksums(
+    smoke_lab: tuple[Path, Path],
+    cnn_config: dict[str, object],
+    tmp_path: Path,
+) -> None:
+    """Lưu metadata đầy đủ cho từng run đánh giá (run_id, dataset identity, checkpoint/CSV SHA-256, config, môi trường)."""
+    manifest, common = smoke_lab
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copy2(CAPTCHA_CONFIG_PATH, tmp_path / "config" / "captcha.json")
+    smoke_id = dataset_identity("smoke")
+    cfg = {**cnn_config, "epochs": 1, "batch_size": 8}
+
+    ckpt = tmp_path / "models" / "smoke_meta.pt"
+    train(manifest, cfg, ckpt, dataset_meta=smoke_id)
+
+    out_csv = tmp_path / "evidence" / "runs" / "smoke_meta_run" / "results.csv"
+    evaluate(manifest, cfg, ckpt, "smoke_meta_run", out_csv, dataset_meta=smoke_id)
+
+    meta_path = out_csv.with_suffix(".metadata.json")
+    assert meta_path.is_file()
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+
+    assert meta["run_id"] == "smoke_meta_run"
+    assert meta["method"] == "CNN"
+    assert meta["dataset_identity"] == smoke_id
+    assert meta["checkpoint_sha256"] == hashlib.sha256(ckpt.read_bytes()).hexdigest()
+    assert meta["checkpoint"]["sha256"] == meta["checkpoint_sha256"]
+    assert meta["results_csv_sha256"] == hashlib.sha256(out_csv.read_bytes()).hexdigest()
+    assert meta["manifest"]["sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert meta["manifest"]["common_sha256"] == hashlib.sha256(common.read_bytes()).hexdigest()
+    assert meta["config"]["seed"] == cfg["seed"]
+    assert "model_spec" in meta["config"]
+    assert meta["environment"]["torch_version"] == torch.__version__
+    assert meta["environment"]["python_version"]
+    assert meta["environment"]["device"] == "cpu"
+    assert meta["summary"]["total_rows"] == 15
+
+    # Existing metadata file must refuse overwrite even for a new CSV output path
+    with pytest.raises(FileExistsError):
+        evaluate(
+            manifest,
+            cfg,
+            ckpt,
+            "smoke_meta_run_2",
+            tmp_path / "evidence" / "runs" / "smoke_meta_run" / "results_2.csv",
+            dataset_meta=smoke_id,
+            metadata_path=meta_path,
+        )

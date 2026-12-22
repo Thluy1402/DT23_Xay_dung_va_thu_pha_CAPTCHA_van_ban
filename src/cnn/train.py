@@ -3,8 +3,8 @@ Assigned owner: Trâm
 Responsibility: Huấn luyện cục bộ
 Input: train(manifest: Path, config: Config, checkpoint: Path) -> Path
 Output: Đường dẫn checkpoint trọng số tốt nhất theo tập validation.
-Development status: A03_IMPLEMENTED
-AI assistance: Codex generated INIT01/L01 interfaces; Trâm and Antigravity implemented A03 training and validation selection.
+Development status: A03_HARDENED
+AI assistance: Codex generated INIT01/L01 interfaces; Trâm and Antigravity implemented training, validation selection, and PR #5 identity hardening.
 """
 
 from __future__ import annotations
@@ -12,7 +12,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
 import random
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,23 +23,125 @@ from typing import Any
 
 import numpy as np
 import torch
+from PIL import Image
 from torch import Tensor, nn
 from torch.utils.data import DataLoader
 
 from src.common.contracts import CONTRACT_VERSION, Config
-from src.common.utils import dataset_identity
+from src.common.utils import _reference, dataset_identity, require_same_dataset
 from .dataset import load_split, validate_manifest
 from .model import build_model, extract_model_spec, validate_cnn_config
+
+_OFFICIAL_FULL_MANIFEST_PATH = Path("data/captchas/manifest.csv")
+_OFFICIAL_SMOKE_MANIFEST_PATH = Path("data/captchas/smoke/manifest.csv")
+_OFFICIAL_CHECKPOINT_PATH = Path("models/cnn_best.pt")
+_OFFICIAL_RESULTS_PATH = Path("evidence/cnn/results.csv")
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _collect_runtime_environment(device: torch.device) -> dict[str, Any]:
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "python_version": platform.python_version(),
+        "python_implementation": platform.python_implementation(),
+        "in_virtualenv": sys.prefix != sys.base_prefix,
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "torch_version": torch.__version__,
+        "numpy_version": np.__version__,
+        "pillow_version": Image.__version__,
+        "device": str(device),
+        "torch_num_threads": int(torch.get_num_threads()),
+    }
 
 
 def _detect_canonical_profile(manifest: Path) -> str | None:
     resolved = manifest.resolve()
     cwd = Path.cwd().resolve()
-    if resolved == (cwd / "data" / "captchas" / "manifest.csv").resolve():
+    if resolved == (cwd / _OFFICIAL_FULL_MANIFEST_PATH).resolve():
         return "full"
-    if resolved == (cwd / "data" / "captchas" / "smoke" / "manifest.csv").resolve():
+    if resolved == (cwd / _OFFICIAL_SMOKE_MANIFEST_PATH).resolve():
         return "smoke"
     return None
+
+
+def _verify_dataset_meta_matches_files(
+    dataset_meta: dict[str, str],
+    manifest: Path,
+    manifest_sha256: str,
+) -> None:
+    """Verify caller-supplied dataset_meta against approved identity constants and actual CSV files."""
+    require_same_dataset(dataset_meta, dataset_meta)
+    if dataset_meta.get("manifest_sha256") != manifest_sha256:
+        raise ValueError(
+            "dataset_meta manifest_sha256 mismatch: "
+            f"expected {dataset_meta.get('manifest_sha256')!r}, actual {manifest_sha256!r}"
+        )
+    common_path = manifest.parent / "common.csv"
+    if not common_path.is_file():
+        raise ValueError(
+            f"dataset_meta common_sha256 cannot be verified; missing sibling file: {common_path}"
+        )
+    common_sha256 = _sha256_file(common_path)
+    if dataset_meta.get("common_sha256") != common_sha256:
+        raise ValueError(
+            "dataset_meta common_sha256 mismatch: "
+            f"expected {dataset_meta.get('common_sha256')!r}, actual {common_sha256!r}"
+        )
+
+
+def _resolve_dataset_identity(
+    manifest: Path,
+    dataset_meta: dict[str, str] | None,
+    *,
+    artifact_path: Path | None = None,
+    official_artifact_path: Path | None = None,
+) -> tuple[dict[str, str] | None, str]:
+    """Enforce dataset identity and manifest/common SHA-256 checks for CLI and direct calls."""
+    if not manifest.exists() or not manifest.is_file():
+        raise FileNotFoundError(manifest)
+    manifest_sha256 = _sha256_file(manifest)
+
+    if dataset_meta is not None:
+        _verify_dataset_meta_matches_files(dataset_meta, manifest, manifest_sha256)
+
+    full_ref = _reference("full")
+    canonical_profile = _detect_canonical_profile(manifest)
+    cwd = Path.cwd().resolve()
+    is_official_artifact = (
+        artifact_path is not None
+        and official_artifact_path is not None
+        and artifact_path.resolve() == (cwd / official_artifact_path).resolve()
+    )
+    is_official_full = (
+        canonical_profile == "full"
+        or manifest_sha256 == full_ref["manifest_sha256"]
+        or (isinstance(dataset_meta, dict) and dataset_meta.get("profile") == "full")
+        or is_official_artifact
+    )
+
+    if is_official_full:
+        verified = dict(dataset_identity("full"))
+        if verified.get("manifest_sha256") != manifest_sha256:
+            raise ValueError(
+                "Official full verification failed: manifest_sha256 does not match full dataset"
+            )
+        common_path = manifest.parent / "common.csv"
+        if not common_path.is_file() or _sha256_file(common_path) != verified.get("common_sha256"):
+            raise ValueError(
+                "Official full verification failed: sibling common.csv does not match full dataset"
+            )
+        if dataset_meta is not None:
+            require_same_dataset(verified, dataset_meta)
+        return verified, manifest_sha256
+
+    if dataset_meta is not None:
+        return dict(dataset_meta), manifest_sha256
+
+    return None, manifest_sha256
 
 
 def _set_seed(seed: int) -> None:
@@ -97,13 +201,13 @@ def _atomic_write_checkpoint(payload: dict[str, Any], checkpoint: Path) -> None:
         staging.replace(checkpoint)
 
 
-def _atomic_write_json(data: dict[str, Any], path: Path) -> None:
+def _atomic_write_json(data: Any, path: Path, *, sort_keys: bool = True) -> None:
     if path.exists():
         raise FileExistsError(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent, prefix=".cnn-log-") as tmp_dir:
         staging = Path(tmp_dir) / path.name
-        staging.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        staging.write_text(json.dumps(data, indent=2, sort_keys=sort_keys) + "\n", encoding="utf-8")
         if path.exists():
             raise FileExistsError(path)
         staging.replace(path)
@@ -117,9 +221,11 @@ def train(
     log_path: Path | None = None,
     dataset_meta: dict[str, str] | None = None,
 ) -> Path:
-    """Sau kiểm giao nguồn, học trên train và chọn theo validation, trả đường dẫn trọng số cố định.
+    """Sau kiểm giao nguồn và toàn vẹn tập, học trên train và chọn theo validation, trả đường dẫn checkpoint.
 
-    Never reads test samples or labels; selects checkpoint strictly on validation metrics.
+    Learns strictly on the train split and selects checkpoint strictly on validation metrics;
+    pre-training checks only verify dataset integrity and split isolation on disk and never use
+    test samples or labels to train or tune the model.
     """
     if not isinstance(manifest, Path) or not isinstance(checkpoint, Path):
         raise ValueError("manifest and checkpoint must be pathlib.Path instances")
@@ -136,6 +242,13 @@ def train(
         raise RuntimeError("CUDA device requested in config but CUDA is not available")
     device = torch.device(device_name)
 
+    resolved_identity, manifest_sha256 = _resolve_dataset_identity(
+        manifest,
+        dataset_meta,
+        artifact_path=checkpoint,
+        official_artifact_path=_OFFICIAL_CHECKPOINT_PATH,
+    )
+
     # Pre-training split isolation gate (TC11): validates sources, 80/10/10 ratios, and raw file hashes
     # across all splits without accessing test labels or decoding test pixels.
     validate_manifest(
@@ -144,7 +257,6 @@ def train(
         require_ratio=True,
         verify_pixel_disjointness=False,
     )
-    manifest_sha256 = hashlib.sha256(manifest.read_bytes()).hexdigest()
 
     train_ds = load_split(manifest, "train")
     val_ds = load_split(manifest, "validation")
@@ -268,7 +380,7 @@ def train(
             "weight_decay": float(norm["weight_decay"]),
         },
         "manifest_sha256": manifest_sha256,
-        **({"dataset_identity": dict(dataset_meta)} if dataset_meta is not None else {}),
+        **({"dataset_identity": dict(resolved_identity)} if resolved_identity is not None else {}),
         "train_samples": len(train_ds),
         "validation_samples": len(val_ds),
         "parameter_count": param_count,
@@ -286,7 +398,8 @@ def train(
     if log_path is not None:
         log_record = {k: v for k, v in payload.items() if k != "state_dict"}
         log_record["checkpoint_path"] = checkpoint.as_posix()
-        log_record["checkpoint_sha256"] = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
+        log_record["checkpoint_sha256"] = _sha256_file(checkpoint)
+        log_record["environment"] = _collect_runtime_environment(device)
         _atomic_write_json(log_record, log_path)
 
     return checkpoint
@@ -298,13 +411,11 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("config/cnn.json"))
     parser.add_argument("--checkpoint", type=Path, default=Path("models/cnn_best.pt"))
     parser.add_argument("--log", type=Path, default=None)
-    parser.add_argument("--skip-identity", action="store_true")
     args = parser.parse_args()
 
-    identity = None
     profile = _detect_canonical_profile(args.manifest)
-    if profile is not None and not args.skip_identity:
-        identity = dataset_identity(profile)
+    # Full dataset verification is unconditionally enforced inside train().
+    identity = dataset_identity(profile) if profile == "smoke" else None
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
     ckpt = train(args.manifest, config, args.checkpoint, log_path=args.log, dataset_meta=identity)

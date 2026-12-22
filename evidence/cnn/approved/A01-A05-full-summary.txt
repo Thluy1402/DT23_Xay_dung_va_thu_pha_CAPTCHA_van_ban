@@ -6,15 +6,16 @@
 - **Cấu hình**: `config/cnn.json` (`device=cpu`, `batch_size=16`, `num_workers=0`, `fallback_batch_size=8`, `epochs=12`, `learning_rate=0.001`, `weight_decay=0.0001`, `dropout=0.2`, `seed=42`)
 
 ## 1. Môi trường thực thi (đã lọc thông tin riêng)
-- Hệ điều hành: `Windows-11-10.0.26300-SP0` (`16` logical CPUs, `torch_threads=10`)
-- Python: `3.13.14` (bộ khóa mục tiêu trong `requirements.txt` là `Python 3.11` và `torch==2.12.1+cpu`; thực tế chạy kiểm chứng trên `torch 2.16.0+cpu`, `pillow 13.0.0`, `numpy 2.4.6`, `pytest 9.2.0`)
+- Hệ điều hành: `Windows-10/11-10.0.26300-SP0` (`AMD64`, `torch_threads=10`)
+- Huấn luyện và đo gốc (`run_id = full_l03_seed42`): thực hiện trên `Python 3.13.14` (`torch 2.16.0+cpu`, `pillow 13.0.0`, `numpy 2.4.6`).
+- Kiểm chứng lại trên môi trường chuẩn `requirements.txt` (`run_id = full_l03_seed42_py311` + `13/13` tests): `Python 3.11.0`, `torch 2.12.1+cpu`, `pillow 13.0.0`, `numpy 2.4.6`, `pytest 9.2.0` (`Tesseract v5.5.3` có mặt cho `check_environment.py`).
 
 ## 2. Định danh dữ liệu L03 PA1-v1 đã xác minh qua `dataset_identity("full")`
 - `profile`: `full` (`5,000` nguồn × `3` mức = `15,000` ảnh: `train=12,000`, `validation=1,500`, `test=1,500`)
 - `dataset_version`: `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
 - `data/captchas/manifest.csv` SHA-256: `a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998`
 - `data/captchas/common.csv` SHA-256: `1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae`
-- Kiểm tra tách tập (`verify_split_integrity`): `0` nguồn giao split, `0` trùng băm pixel, đúng tỷ lệ `80/10/10` (`4,000 / 500 / 500` nguồn).
+- Kiểm tra tách tập (`verify_split_integrity`): `0` nguồn giao split, `0` trùng băm pixel, đúng tỷ lệ `80/10/10` (`4,000 / 500 / 500` nguồn). Quá trình huấn luyện chỉ sử dụng tập `train` và chọn checkpoint bằng tập `validation`; tập `test` chỉ được truy cập ở bước tiền kiểm trước khi học/đo để xác minh toàn vẹn (`dataset_identity`, không giao split), không dùng để học hay điều chỉnh mô hình.
 
 ## 3. Huấn luyện, tài nguyên và checkpoint đã chọn (`A03`)
 - Kiến trúc: `CaptchaCNN` (`576,512` tham số, ~`2.20 MiB` fp32)
@@ -25,7 +26,9 @@
 - `train_log.json` SHA-256: `d67f63317c7e12dea9fe83628da9c94fa81371803180c848f61744426088d465`
 
 ## 4. Kết quả đo chính thức (`A04`, `run_id = full_l03_seed42`)
-- `evidence/cnn/results.csv` SHA-256: `22d5546c9ccc1ca81d0c6d74fff9fef24873b277af3e5f629ad53684a58465f7` (đã xác minh `read_machine(..., "CNN", manifest)` hợp lệ `1,500` dòng, `0` lỗi kỹ thuật, `0` dòng trống).
+- `evidence/cnn/results.csv` SHA-256: `22d5546c9ccc1ca81d0c6d74fff9fef24873b277af3e5f629ad53684a58465f7` (giữ nguyên không ghi đè; đã xác minh `read_machine(..., "CNN", manifest)` hợp lệ `1,500` dòng, `0` lỗi kỹ thuật, `0` dòng trống).
+- Companion metadata của `full_l03_seed42`: `evidence/cnn/runs/full_l03_seed42/results.metadata.json` (SHA-256 `9106218be85115d8103fa5579a768e4620423774d5a1035a71b05b9376f60a9e`).
+- Run kiểm chứng độc lập trên `Python 3.11.0` + `torch==2.12.1+cpu` (`run_id = full_l03_seed42_py311`, dùng nguyên `models/cnn_best.pt`): `evidence/cnn/runs/full_l03_seed42_py311/results.csv` (SHA-256 `e9cae6aeddba9b5c922289f8e8da7c0865d26f451e166cba659b958abc710506`) và `results.metadata.json` (SHA-256 `442d506cf30d29e479a16775678b08c938790d13a2f780530d3907f36ff8defe`) — cho `0/1,500` sai khác dự đoán so với `full_l03_seed42` (`1,494/1,500` = `99.60%`, `Common 15 ID` = `15/15` = `100.00%`, mean/median suy luận `2.381 ms` / `2.320 ms`).
 - Lệnh tái lập:
   - `python -m src.cnn.train --manifest data/captchas/manifest.csv --config config/cnn.json --checkpoint models/cnn_best.pt --log evidence/cnn/runs/full_l03_seed42/train_log.json`
   - `python -m src.cnn.evaluator --manifest data/captchas/manifest.csv --config config/cnn.json --checkpoint models/cnn_best.pt --run-id full_l03_seed42 --output evidence/cnn/results.csv --error-log evidence/cnn/runs/full_l03_seed42/errors.json`
