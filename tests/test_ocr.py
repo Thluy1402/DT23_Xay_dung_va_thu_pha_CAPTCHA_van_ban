@@ -82,6 +82,70 @@ def test_regression_reject_smoke_manifest_masquerading_as_full(tmp_path: Path):
     assert not out_csv.with_name("results.metadata.json").exists()
 
 
+def test_regression_preserve_preexisting_tmp_file(tmp_path: Path):
+    """TEAM-REVIEW-03: File .csv.tmp tồn tại từ trước không được bị ghi đè hoặc xóa khi phiên chạy lỗi."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+    common = dataset_dir / "common.csv"
+    common.write_text("sample_id\n", encoding="utf-8")
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+    preexisting_tmp = out_dir / "results.csv.tmp"
+    preexisting_tmp.write_text("do-not-touch", encoding="utf-8")
+
+    manifest_sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    common_sha = hashlib.sha256(common.read_bytes()).hexdigest()
+    fake_identity = {
+        "dataset_version": "custom-test",
+        "manifest": manifest_sha,
+        "common": common_sha,
+    }
+    test_rows = [
+        {
+            "sample_id": "S1",
+            "level": "Low",
+            "split": "test",
+            "label": "AB34K",
+            "image_path": "S1.png",
+        }
+    ]
+
+    with (
+        patch("src.ocr.evaluator.dataset_identity", return_value=fake_identity),
+        patch(
+            "src.ocr.evaluator._verify_full_dataset_binding",
+            return_value=(fake_identity, test_rows, []),
+        ),
+        patch("src.ocr.evaluator.resolve_image", return_value=dataset_dir / "S1.png"),
+        patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 10.0)),
+        patch("src.ocr.evaluator.read_machine", side_effect=RuntimeError("boom")),
+    ):
+        with pytest.raises(RuntimeError, match="boom"):
+            evaluate(manifest, {"profile": "custom"}, "run_tmp_guard", out_csv)
+
+    assert preexisting_tmp.exists()
+    assert preexisting_tmp.read_text(encoding="utf-8") == "do-not-touch"
+    assert not out_csv.exists()
+
+
+def test_regression_reject_output_inside_dataset_dir(tmp_path: Path):
+    """TEAM-REVIEW-03: Chặn mọi đường dẫn đầu ra nằm bên trong thư mục dataset."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+
+    inside_output = dataset_dir / "results.csv"
+    with pytest.raises(ValueError, match="bên trong thư mục dataset"):
+        evaluate(manifest, {"profile": "full"}, "run_inside", inside_output)
+
+    assert not inside_output.exists()
+
+
 def test_tc07(tmp_path: Path):
     """TC07: Thiếu file ảnh đầu vào -> ném FileNotFoundError."""
     missing_file = tmp_path / "does_not_exist.png"

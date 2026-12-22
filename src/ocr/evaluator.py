@@ -6,6 +6,7 @@ import hashlib
 import json
 import platform
 import subprocess
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,30 @@ def _load_ocr_config(config: dict[str, Any] | Path | None) -> dict[str, Any]:
     raise TypeError("config phải là dict hoặc Path tới file JSON.")
 
 
+def _assert_outside_dataset(targets: tuple[Path, ...], dataset_dir: Path) -> None:
+    """Chặn toàn bộ đường dẫn đầu ra (CSV, metadata, error log, file tạm) nằm trong thư mục dataset."""
+    resolved_dataset_dir = dataset_dir.resolve()
+    for target in targets:
+        resolved_target = target.resolve()
+        if resolved_target == resolved_dataset_dir or resolved_target.is_relative_to(resolved_dataset_dir):
+            raise ValueError(
+                f"Không được phép ghi đầu ra bên trong thư mục dataset ({resolved_dataset_dir}): {resolved_target}"
+            )
+
+
+def _create_unique_temp(parent: Path, prefix: str, suffix: str) -> Path:
+    """Tạo file tạm duy nhất thuộc riêng phiên chạy hiện tại, không ghi đè file .tmp có sẵn."""
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=parent,
+        prefix=prefix,
+        suffix=suffix,
+        delete=False,
+    ) as tmp:
+        return Path(tmp.name)
+
+
 def _verify_full_dataset_binding(
     manifest: Path,
     cfg: dict[str, Any],
@@ -67,7 +92,6 @@ def _verify_full_dataset_binding(
     actual_manifest_sha = _sha256_file(manifest)
     actual_common_sha = _sha256_file(common_path)
 
-    # Bắt buộc SHA-256 của manifest và common thực tế khớp với identity chính thức
     expected_manifest_sha = local_identity.get("manifest") or local_identity.get("manifest_sha256")
     expected_common_sha = local_identity.get("common") or local_identity.get("common_sha256")
     if expected_manifest_sha and actual_manifest_sha != expected_manifest_sha:
@@ -81,7 +105,6 @@ def _verify_full_dataset_binding(
             f"Thực tế={actual_common_sha}, Kỳ vọng={expected_common_sha}"
         )
 
-    # Đối chiếu thêm với checksums.json đã duyệt của L03 nếu là profile full
     ref_checksum_path = Path("evidence/generator/approved/L03/checksums.json")
     if profile == "full" and ref_checksum_path.is_file():
         ref_data = json.loads(ref_checksum_path.read_text(encoding="utf-8"))
@@ -134,17 +157,21 @@ def evaluate(
     output = Path(output).resolve()
     cfg = _load_ocr_config(config)
 
+    dataset_dir = manifest.parent
     metadata_path = output.with_name(f"{output.stem}.metadata.json")
     error_log_path = output.with_name(f"{output.stem}.errors.log")
 
-    # Kiểm tra TOÀN BỘ đường dẫn đầu ra trước khi ghi (không ghi đè kết quả cũ)
+    # 1. Chặn ghi bất kỳ đầu ra nào bên trong thư mục dataset
+    _assert_outside_dataset((output, metadata_path, error_log_path), dataset_dir)
+
+    # 2. Kiểm tra TOÀN BỘ đường dẫn đầu ra trước khi ghi (không ghi đè kết quả cũ)
     for target in (output, metadata_path, error_log_path):
         if target.exists():
             raise FileExistsError(
                 f"Đường dẫn đầu ra đã tồn tại: {target}. Hãy dùng run_id hoặc đường dẫn mới."
             )
 
-    # Xác minh toàn vẹn manifest, common.csv và dataset_identity TRƯỚC khi chạy OCR
+    # 3. Xác minh toàn vẹn manifest, common.csv và dataset_identity TRƯỚC khi chạy OCR
     local_identity, test_rows, common_rows = _verify_full_dataset_binding(manifest, cfg)
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -193,10 +220,18 @@ def evaluate(
                 }
             )
 
-    # Ghi tạm và rollback toàn bộ nếu validation hoặc công bố kết quả thất bại
-    tmp_csv = output.with_suffix(".csv.tmp")
-    tmp_meta = metadata_path.with_suffix(".json.tmp")
-    tmp_err = error_log_path.with_suffix(".log.tmp")
+    # 4. Tạo file tạm duy nhất thuộc riêng phiên chạy hiện tại (không ghi đè/xóa file .tmp cũ)
+    tmp_csv = _create_unique_temp(output.parent, f".{output.stem}_", ".csv.tmp")
+    tmp_meta = _create_unique_temp(output.parent, f".{output.stem}_", ".metadata.json.tmp")
+    tmp_err: Path | None = None
+    if errors:
+        tmp_err = _create_unique_temp(output.parent, f".{output.stem}_", ".errors.log.tmp")
+
+    session_temps: list[Path] = [tmp_csv, tmp_meta]
+    if tmp_err is not None:
+        session_temps.append(tmp_err)
+
+    _assert_outside_dataset(tuple(session_temps), dataset_dir)
     published: list[Path] = []
 
     try:
@@ -232,22 +267,22 @@ def evaluate(
         }
         tmp_meta.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
 
-        if errors:
+        if tmp_err is not None:
             tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
 
-        # Công bố nguyên tử & theo dõi để rollback nếu có lỗi
+        # Công bố nguyên tử & rollback nếu thất bại
         tmp_csv.replace(output)
         published.append(output)
         tmp_meta.replace(metadata_path)
         published.append(metadata_path)
-        if errors:
+        if tmp_err is not None:
             tmp_err.replace(error_log_path)
             published.append(error_log_path)
     except Exception:
         for p in published:
             if p.exists():
                 p.unlink(missing_ok=True)
-        for p in (tmp_csv, tmp_meta, tmp_err):
+        for p in session_temps:
             if p.exists():
                 p.unlink(missing_ok=True)
         raise
