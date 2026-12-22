@@ -78,3 +78,13 @@ Mỗi máy bàn giao một CSV và metadata cùng tên gốc. Bắt buộc có `
 Dùng `src.evaluation.comparison.compare` với `human` là danh sách hai đường dẫn ZIP, một bản mới nhất mỗi nguồn. Tham số `sessions` là sổ phiên đã chốt do điều phối viên đối soát riêng, ánh xạ mã phiên sang mã người trong sổ. Mỗi đợt chọn thư mục đầu ra mới. Mặc định báo cáo là `preliminary`. Truyền `charts=True` để xuất cả biểu đồ và đối chiếu `report.json` trước khi công bố. Dùng `official=True` chỉ khi có bảng `verified_people` do điều phối viên xác nhận độc lập, ánh xạ mã phiên sang UUID4 ẩn danh ổn định cho từng người. Một người chỉ có một mã trong toàn đợt. Không tự tạo mã khác nhau theo phiên để thay xác nhận.
 
 Điều kiện tối thiểu gồm 10 người khác nhau, mỗi người hoàn tất đủ 15 ảnh Common, ít nhất 150 lượt hợp lệ, 50 lượt mỗi mức. Chỉ số tiến độ trên màn hình đếm phiên, không chứng minh số người. Thiếu xác nhận, trùng người hoặc thiếu vị trí đều chặn báo cáo chính thức. Thư mục kết quả chỉ xuất hiện sau khi ghi xong các bảng, biểu đồ yêu cầu và metadata.
+
+## TEAM-REVIEW-02 — Đối soát và nhập lại
+
+Giữ nguyên CSV, metadata và bảng phiên cũ. Khi mở giao dịch, đối chiếu digest của nguồn cũ, từng mã phiên, mã người tham gia, trạng thái và toàn bộ lượt với ledger. Nếu nguồn thay đổi hoặc thiếu bản đã chốt, dừng giao dịch để kiểm tra bản lưu. Không xóa mốc migration để chạy lại.
+
+Mỗi đợt dùng một sổ Local và một sổ Render. Số rút lui là bộ đếm tích lũy theo nguồn trong `withdrawals_by_source`. Khi nhập nhiều lần, mỗi nguồn lấy giá trị lớn nhất, sau đó cộng giữa các nguồn độc lập. Không dùng chung tên nguồn cho các sổ độc lập hoặc đặt lại bộ đếm. Phiên trùng phải khớp người và từng lượt. Dữ liệu mâu thuẫn hoặc nhiều gói cũ chưa rõ nguồn phải được đối soát riêng. Giữ nguyên bản gốc khi tạo gói mới.
+
+Gói riêng chứa `Human.zip` để nhập, ba tệp đã giải nén, log và SHA256SUMS.txt. Kiểm tra SHA-256 ngoài gói trước khi giải nén. Chọn một đầu vào duy nhất là Human.zip hoặc results.csv kèm hai tệp bên cạnh. Không đưa dữ liệu từng lượt vào PR.
+
+Giữ đóng đăng ký. Trước khi mở lại, kiểm tra trên staging riêng với PostgreSQL rỗng, xác minh khóa mời và xuất, thử ngắt phản hồi sau commit, kiểm tra retry và đối chiếu gói xuất. Điều phối viên xác nhận độc lập số người trước khi nghiệm thu.

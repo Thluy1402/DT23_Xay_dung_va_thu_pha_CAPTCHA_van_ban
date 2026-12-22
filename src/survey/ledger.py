@@ -54,18 +54,29 @@ def token(sid):
 
 
 def seed_legacy(run, release, groups):
-    """Freeze legacy session identities once. Never reconstruct on later exports."""
-    if run('SELECT 1 FROM dt23_sources WHERE release=?', (release,)).fetchone():
-        return
-    for sid, rows in groups.items():
-        if not rows or any(r['session_id'] != sid for r in rows):
-            raise ValueError('Unrecoverable legacy session')
-        pid = uid(rows[0]['participant_id'])
-        run("INSERT INTO dt23_registry VALUES (?,?,?,?,'confirmed')",
-            (token(sid), release, sid, pid))
-        run('INSERT INTO dt23_answers VALUES (?,?)', (sid, json.dumps(rows)))
+    """Reconcile the immutable source and the ledger inside the same transaction."""
     digest = hashlib.sha256(json.dumps(groups, sort_keys=True).encode()).hexdigest()
-    run('INSERT INTO dt23_sources VALUES (?,?)', (release, digest))
+    marker = run('SELECT digest FROM dt23_sources WHERE release=?', (release,)).fetchone()
+    if marker and marker[0] != digest:
+        raise ValueError('Legacy source changed; review before publication')
+    for sid, rows in groups.items():
+        if not rows:
+            raise ValueError('Empty legacy session')
+        pid = uid(rows[0]['participant_id'])
+        if any((r['session_id'], r['participant_id']) != (sid, pid) for r in rows):
+            raise ValueError('Unrecoverable legacy session')
+        key = token(sid)
+        if not marker:
+            run("INSERT INTO dt23_registry VALUES (?,?,?,?,'confirmed')",
+                (key, release, sid, pid))
+            run('INSERT INTO dt23_answers VALUES (?,?)', (sid, json.dumps(rows)))
+        entry = run("SELECT r.pid,a.payload FROM dt23_registry r JOIN dt23_answers a "
+                    "ON a.sid=r.sid WHERE r.token=? AND r.release=? AND r.sid=? "
+                    "AND r.state='confirmed'", (key, release, sid)).fetchone()
+        if not entry or entry[0] != pid or json.loads(entry[1]) != rows:
+            raise ValueError('Legacy ledger mismatch')
+    if not marker:
+        run('INSERT INTO dt23_sources VALUES (?,?)', (release, digest))
 
 
 def transition(run, release, action, session):
@@ -134,15 +145,14 @@ def local(action, ref):
     release = identity['dataset_version']
     with transaction(path.with_suffix('.ledger.sqlite3')) as run:
         init(run)
-        if not run('SELECT 1 FROM dt23_sources WHERE release=?', (release,)).fetchone():
-            groups = {}
-            if path.exists():
-                require_same_dataset(identity, json.loads(path.with_suffix('.metadata.json').read_bytes()))
-                rows = read_table(path, 'human')
-                validate_table(rows, 'human', ref['data'], ref['common'])
-                for row in rows:
-                    groups.setdefault(row['session_id'], []).append(row)
-            seed_legacy(run, release, groups)
+        groups = {}
+        if path.exists():
+            require_same_dataset(identity, json.loads(path.with_suffix('.metadata.json').read_bytes()))
+            rows = read_table(path, 'human')
+            validate_table(rows, 'human', ref['data'], ref['common'])
+            for row in rows:
+                groups.setdefault(row['session_id'], []).append(row)
+        seed_legacy(run, release, groups)
         if action == 'export':
             import csv
             rows, registry, total = snapshot(run, release)

@@ -75,3 +75,11 @@ Theo [báo cáo A04 của Trâm tại commit 091729a](https://github.com/Thluy14
 **Kết quả chạy ngày 22/12/2026** — Toàn dự án có 153 ca đạt, 9 ca bỏ qua, 0 ca lỗi trong 41,97 giây. Các ca bỏ qua chưa được nghiệm thu. Không dùng kết quả kiểm thử phần mềm làm lượt khảo sát.
 
 **Xác minh Full PA1-v1 trên máy khảo sát** — Bộ sinh đã xác minh 15.000 ảnh trong quá trình tạo. Tập train, validation và test lần lượt có 12.000, 1.500 và 1.500 ảnh. Common gồm 15 ID test, năm ID mỗi mức. Phiên bản bộ ảnh và checksum hai CSV khớp báo cáo A04. AppTest đã mở cả hai bảng Chính thức, xác nhận 9 nhóm Common và 6 nhóm Full trước khi thu dữ liệu Human.
+
+### TEAM-REVIEW-02, ngày 22/12/2026
+
+Chạy `python -X utf8 -m pytest -q --tb=short tests/test_survey.py tests/test_metrics.py -rs` được 33 PASS, 0 SKIP, 0 FAIL. Bộ smoke do pytest dựng trong thư mục tạm. Kiểm thử nhập lặp, chồng lấn, đảo thứ tự gói và từ chối phiên mâu thuẫn. Kiểm thử migration từ chối nguồn thay đổi và mất lượt trong ledger.
+
+Trên cụm PostgreSQL 18 tạm chỉ lắng nghe loopback, dùng SSL và dữ liệu chạy thử tách biệt, đã kiểm tra migration lặp, rollback, mất phản hồi sau commit, gửi lại, rút lui lặp và từ chối rút lui sau khi đã chốt. Không chạy giao dịch thử trên dịch vụ thật.
+
+Đối chiếu snapshot lịch sử với hai bản xuất sau migration khớp toàn bộ trường và danh sách phiên. Local có 2 phiên với 30 lượt, Render có 7 phiên với 105 lượt. Tổng 135 lượt hợp lệ, 132 đúng (97,78%), hai lượt rút lui theo bộ đếm riêng. Có 9 mã người tham gia, chưa xác minh được số người riêng biệt. Kết quả sơ bộ, chưa đạt ngưỡng nghiệm thu. Giữ đóng khảo sát trong khi chờ kiểm chứng triển khai.

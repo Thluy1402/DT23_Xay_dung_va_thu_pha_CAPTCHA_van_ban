@@ -35,15 +35,16 @@ def database(action, session=None):
     release = BUNDLE_SHA256
     with transaction() as run:
         init(run)
-        if not run('SELECT 1 FROM dt23_sources WHERE release=?', (release,)).fetchone():
-            groups = {}
-            if run("SELECT to_regclass('public.dt23_sessions')").fetchone()[0]:
-                groups = {str(sid): rows for sid, rows in
-                          run('SELECT id,records FROM dt23_sessions WHERE release=?',
-                              (release,)).fetchall()}
-                validate_table([r for batch in groups.values() for r in batch],
-                               'human', ref['data'], ref['common'])
-            seed_legacy(run, release, groups)
+        groups = {}
+        if run("SELECT to_regclass('public.dt23_sessions')").fetchone()[0]:
+            entries = run('SELECT id,records FROM dt23_sessions WHERE release=?',
+                          (release,)).fetchall()
+            groups = {str(sid): rows for sid, rows in entries}
+            if len(groups) != len(entries):
+                raise ValueError('Duplicate legacy session')
+            validate_table([r for batch in groups.values() for r in batch],
+                           'human', ref['data'], ref['common'])
+        seed_legacy(run, release, groups)
         if action == 'export':
             rows, sessions, count = snapshot(run, release)
             if run("SELECT to_regclass('public.dt23_withdrawals')").fetchone()[0]:
@@ -98,7 +99,7 @@ def export_page(st):
         st.rerun()
     ref = remote_references()
     rows, sessions, withdrawals = database('export')
-    batch, archive = human_bundle(ref, rows, sessions, withdrawals)
+    batch, archive = human_bundle(ref, rows, sessions, withdrawals, sources={'render': withdrawals})
     st.write(f'{len(sessions)} phiên đã chốt, {len(rows)} lượt, {withdrawals} lượt rút lui.')
     st.download_button('Tải gói đối soát', archive, f'human-{batch}.zip', 'application/zip',
                        on_click='ignore')

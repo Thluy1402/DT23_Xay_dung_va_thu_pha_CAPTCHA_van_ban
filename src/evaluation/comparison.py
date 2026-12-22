@@ -11,7 +11,7 @@ from filelock import FileLock
 from src.common.contracts import HEADERS, LEVELS, validate_table, validate_summary
 from src.common.utils import dataset_identity, require_same_dataset
 from src.survey.storage import read_table, write_table
-from src.survey.bundle import digest
+from src.survey.bundle import digest, counters
 from src.survey.ledger import uid
 from src.evaluation.metrics import FIELDS, summarize
 
@@ -69,6 +69,39 @@ def read_batch(path, identity, data, selection):
     if any(sessions.get(r['session_id']) != r['participant_id'] for r in rows):
         raise ValueError('Trial not registered')
     return rows, sessions, meta
+
+
+def merge_batches(paths, identity, data, selection):
+    """Union immutable sessions. Withdrawal counts are cumulative per deployment."""
+    exports, registry, batches, origins, totals = {}, {}, {}, {}, {}
+    for path in paths:
+        rows, roster, meta = read_batch(path, identity, data, selection)
+        counts = counters(meta)
+        key = meta['export_id']
+        if key in exports:
+            if exports[key] != meta:
+                raise ValueError('Conflicting export ID')
+            continue
+        if exports and ('legacy' in counts or 'legacy' in totals):
+            raise ValueError('Re-export unscoped legacy archives before combining')
+        exports[key] = meta
+        grouped = {sid: {} for sid in roster}
+        for row in rows:
+            grouped[row['session_id']][row['trial_id']] = row
+        for sid, pid in roster.items():
+            if sid in registry:
+                if (registry[sid] != pid or batches[sid] != grouped[sid]
+                        or not origins[sid].intersection(counts)):
+                    raise ValueError('Conflicting session snapshot')
+                origins[sid].intersection_update(counts)
+            else:
+                registry[sid], batches[sid], origins[sid] = pid, grouped[sid], set(counts)
+        for source, n in counts.items():
+            totals[source] = max(totals.get(source, 0), n)
+    merged = [r for batch in batches.values() for r in batch.values()]
+    validate_table(merged, 'human', data, selection)
+    return merged, registry, [{k:m[k] for k in ('export_id','results_csv_sha256','sessions_sha256')}
+                               for m in exports.values()], totals
 
 
 def eligible(rows, sessions, verified_people):
@@ -163,18 +196,10 @@ def compare(manifest: Path, common: Path, human: Path, ocr: Path, cnn: Path,
         meta = json.loads(path.with_suffix('.metadata.json').read_bytes())
         results[method] = verified_input(path.read_bytes(), meta, method, identity, data, selection)
         audit['machines'][method] = {k:meta[k] for k in ('method','run_id','results_csv_sha256')}
-    registry = {}
-    for path in human if isinstance(human, (tuple,list)) else [human]:
-        rows, roster, meta = read_batch(path, identity, data, selection)
-        if registry.keys() & roster.keys():
-            raise ValueError('Overlapping exports')
-        registry.update(roster)
-        results['Human'].extend(rows)
-        audit['exports'].append({k:meta[k] for k in
-                                 ('export_id','results_csv_sha256','sessions_sha256')})
-        if type(meta.get('withdrawals')) is not int or meta['withdrawals'] < 0:
-            raise ValueError('Invalid withdrawal count')
-        audit['withdrawals'] += meta['withdrawals']
+    paths = human if isinstance(human, (tuple,list)) else [human]
+    results['Human'], registry, audit['exports'], totals = merge_batches(
+        paths, identity, data, selection)
+    audit.update(withdrawals=sum(totals.values()), withdrawals_by_source=totals)
     if registry != sessions:
         raise ValueError('Coordinator registry mismatch')
     validate_table(results['Human'], 'human', data, selection)

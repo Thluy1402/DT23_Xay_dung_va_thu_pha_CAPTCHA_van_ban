@@ -1,8 +1,33 @@
 import pytest
+from pathlib import Path
+import json
+import shutil
 from uuid import uuid4
 from src.common.contracts import HEADERS
 from src.survey.storage import save, withdraw, read_table, write_table
 from src.survey.survey_manager import submit
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT/'src/ui/app.py'
+
+
+@pytest.fixture(scope='module')
+def smoke_root(tmp_path_factory):
+    from src.generator.dataset_builder import build_dataset
+    root = tmp_path_factory.mktemp('isolated')
+    shutil.copytree(ROOT/'config', root/'config')
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(root)
+        build_dataset(json.loads(Path('config/captcha.json').read_bytes()),
+                      'smoke', Path('data/captchas/smoke'))
+    return root
+
+
+@pytest.fixture
+def isolated(smoke_root, monkeypatch):
+    monkeypatch.chdir(smoke_root)
+    for name in ('DT23_DB', 'RENDER_SERVICE_ID', 'DT23_OPEN'):
+        monkeypatch.delenv(name, raising=False)
 
 @pytest.fixture
 def lab(tmp_path):
@@ -43,12 +68,9 @@ def test_wrong_level(lab):
         submit(dict(t, level='High'), 'ABCDE', m, c)
 
 
-def test_ui(tmp_path):
-    from pathlib import Path
+def test_ui(tmp_path, isolated):
     from streamlit.testing.v1 import AppTest
-    if not Path('data/captchas/smoke/manifest.csv').exists():
-        pytest.skip('Local smoke dataset required')
-    app = AppTest.from_file(str(Path('src/ui/app.py').resolve()), default_timeout=30).run()
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
     next(b for b in app.button if b.label == 'Từ chối').click().run()
     assert not app.exception and 'survey' not in app.session_state
     app.radio[0].set_value('Thống kê').run()
@@ -64,17 +86,10 @@ def test_ui(tmp_path):
     assert 'survey' not in app.session_state and not (tmp_path/'results.csv').exists()
 
 
-def test_existing_smoke_roundtrip(tmp_path):
-    from pathlib import Path
-    from src.ui.app import references
+def test_existing_smoke_roundtrip(tmp_path, recorded):
     from src.survey.storage import commit_session
-    if not Path('data/captchas/smoke/manifest.csv').exists():
-        pytest.skip('Local smoke dataset required')
-    ref = references('smoke')
-    if not ref['output'].exists():
-        pytest.skip('No local smoke results')
-    rows = read_table(ref['output'], 'human')
-    batch = [r for r in rows if r['session_id'] == rows[0]['session_id']]
+    ref = recorded
+    batch = ref['records']
     out = tmp_path/'results.csv'
     for _ in range(2):
         commit_session(out, ref['identity'], batch, ref['data'], ref['common'])
@@ -100,15 +115,10 @@ def test_clock():
         elapsed_ms(100, 99)
 
 
-def test_confirm_existing_batch(tmp_path):
-    from pathlib import Path
+def test_confirm_existing_batch(tmp_path, recorded):
     from streamlit.testing.v1 import AppTest
-    source = Path('data/survey/smoke/results.csv')
-    if not source.exists():
-        pytest.skip('Local smoke results required')
-    rows = read_table(source, 'human')
-    batch = [r for r in rows if r['session_id'] == rows[0]['session_id']]
-    app = AppTest.from_file(str(Path('src/ui/app.py').resolve()), default_timeout=30).run()
+    batch = recorded['records']
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
     next(b for b in app.button if b.label.startswith('Đồng ý')).click().run()
     output = tmp_path/'confirmed.csv'
     app.session_state.survey.update(output=output, records=batch)
@@ -120,18 +130,16 @@ def test_confirm_existing_batch(tmp_path):
 
 
 @pytest.fixture
-def recorded(tmp_path):
-    """Replay one existing smoke batch in isolation. Never generate survey answers."""
-    from pathlib import Path
+def recorded(tmp_path, isolated):
+    """Exercise the blank-input contract only in pytest's temporary smoke sandbox."""
     from src.ui.app import references
-    path = Path('data/survey/smoke/results.csv')
-    if not path.exists() or not Path('data/captchas/smoke/common.csv').exists():
-        pytest.skip('Needs an existing local smoke batch')
+    from src.survey.survey_manager import score
     ref = references('smoke')
-    rows = read_table(path, 'human')
-    sid = rows[0]['session_id']
-    return dict(ref, session_id=sid, participant_id=rows[0]['participant_id'],
-                output=tmp_path/'results.csv', records=[r for r in rows if r['session_id']==sid])
+    keys = dict(session_id=str(uuid4()), participant_id=str(uuid4()))
+    rows = [score(dict(keys, trial_id=str(uuid4()), sample_id=k,
+                       level=ref['index'][k]['level'], consent='true', duration_ms='0'),
+                  '', ref['data'], ref['common']) for k in ref['order']]
+    return dict(ref, **keys, output=tmp_path/'results.csv', records=rows)
 
 
 def test_lost_response_after_commit(recorded):
@@ -227,7 +235,7 @@ def test_render_rejects_old_invitation(monkeypatch):
     for key in ['DT23_DB','DT23_IMAGES','DT23_IMAGES_2','DT23_INVITE']:
         monkeypatch.setenv(key, 'unused')
     monkeypatch.delenv('DT23_OPEN', raising=False)
-    app = AppTest.from_file(str(Path('src/ui/app.py').resolve()), default_timeout=30)
+    app = AppTest.from_file(str(APP), default_timeout=30)
     app.query_params['invite']='unused'
     app.run()
     assert not app.exception and not app.button and not app.radio
@@ -264,3 +272,49 @@ def test_fail_closed_on_unknown_transaction():
     from src.ui.app import reconcile
     with pytest.raises(ValueError):
         reconcile(lambda *_:'unknown', {'pending':'withdraw'})
+
+
+def test_legacy_reconciliation(recorded):
+    from src.survey.ledger import local, transaction
+    s = recorded
+    path = s['output']
+    path.with_suffix('.metadata.json').write_text(json.dumps(s['identity']))
+    write_table(path, HEADERS['human'], s['records'])
+    expected = s['records'], {s['session_id']: s['participant_id']}, 0
+    assert local('export', s) == local('export', s) == expected
+    for changed in ([], s['records'][:-1], [dict(r, duration_ms='42') for r in s['records']]):
+        write_table(path, HEADERS['human'], changed)
+        with pytest.raises(ValueError):
+            local('export', s)
+    write_table(path, HEADERS['human'], s['records'])
+    assert local('export', s) == expected
+    with transaction(path.with_suffix('.ledger.sqlite3')) as run:
+        run('DELETE FROM dt23_answers')
+    with pytest.raises(ValueError, match='ledger mismatch'):
+        local('export', s)
+
+
+def test_overlapping_exports(recorded, tmp_path):
+    from src.survey.bundle import human_bundle
+    from src.evaluation.comparison import merge_batches
+    s = recorded
+    roster = {s['session_id']: s['participant_id']}
+
+    def archive(name, sources, rows):
+        path = tmp_path / (name + '.zip')
+        path.write_bytes(human_bundle(s, rows, roster if rows else {}, sum(sources.values()),
+                                      sources=sources)[1])
+        return path
+
+    a = archive('a', {'local': 2}, s['records'])
+    b = archive('b', {'local': 3}, s['records'])
+    c = archive('c', {'render': 1}, [])
+    d = archive('d', {'local': 3, 'render': 1}, s['records'])
+    args = s['identity'], s['data'], s['common']
+    for paths in ([a, a, b, c, c, d], [d, c, b, a]):
+        rows, registry, exports, totals = merge_batches(paths, *args)
+        assert rows == s['records'] and registry == roster and len(exports) == 4
+        assert totals == {'local': 3, 'render': 1}
+    conflict = archive('conflict', {'local': 2}, s['records'][:-1])
+    with pytest.raises(ValueError, match='Conflicting session'):
+        merge_batches([a, conflict], *args)

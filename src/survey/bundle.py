@@ -15,7 +15,18 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def human_bundle(ref, rows, sessions, withdrawals):
+def counters(meta):
+    total = meta.get('withdrawals')
+    sources = meta.get('withdrawals_by_source', {'legacy': total})
+    if (type(total) is not int or not isinstance(sources, dict) or not sources
+            or not sources.keys() <= {'local', 'render', 'legacy'}
+            or any(type(n) is not int or n < 0 for n in sources.values())
+            or sum(sources.values()) != total):
+        raise ValueError('Invalid withdrawal counters')
+    return sources
+
+
+def human_bundle(ref, rows, sessions, withdrawals, *, sources=None):
     identity = ref['identity']
     require_same_dataset(identity, identity)
     validate_table(rows, 'human', ref['data'], ref['common'])
@@ -32,6 +43,8 @@ def human_bundle(ref, rows, sessions, withdrawals):
     meta = dict(dataset_identity=identity, method='Human', export_id=batch,
                 results_csv_sha256=digest(body), sessions_sha256=digest(roster),
                 withdrawals=withdrawals)
+    meta['withdrawals_by_source'] = {'local': withdrawals} if sources is None else sources
+    counters(meta)
     output = io.BytesIO()
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         archive.writestr('results.csv', body)
