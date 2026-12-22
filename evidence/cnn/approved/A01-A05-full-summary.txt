@@ -1,0 +1,57 @@
+# A01–A05 · Kết quả chính thức CNN trên bộ Full PA1-v1 (không chứa đáp án/dữ liệu cá nhân)
+
+- **Phụ trách**: Trâm (AI Developer)
+- **Nhánh**: `feature/tram-cnn` (nền `develop` `9a6e398` — L03 + L04A)
+- **Hợp đồng dữ liệu**: `1.0.0` (`PA1-v1`)
+- **Cấu hình**: `config/cnn.json` (`device=cpu`, `batch_size=16`, `num_workers=0`, `fallback_batch_size=8`, `epochs=12`, `learning_rate=0.001`, `weight_decay=0.0001`, `dropout=0.2`, `seed=42`)
+
+## 1. Môi trường thực thi (đã lọc thông tin riêng)
+- Hệ điều hành: `Windows-11-10.0.26300-SP0` (`16` logical CPUs, `torch_threads=10`)
+- Python: `3.13.14` (bộ khóa mục tiêu trong `requirements.txt` là `Python 3.11` và `torch==2.12.1+cpu`; thực tế chạy kiểm chứng trên `torch 2.16.0+cpu`, `pillow 13.0.0`, `numpy 2.4.6`, `pytest 9.2.0`)
+
+## 2. Định danh dữ liệu L03 PA1-v1 đã xác minh qua `dataset_identity("full")`
+- `profile`: `full` (`5,000` nguồn × `3` mức = `15,000` ảnh: `train=12,000`, `validation=1,500`, `test=1,500`)
+- `dataset_version`: `full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a`
+- `data/captchas/manifest.csv` SHA-256: `a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998`
+- `data/captchas/common.csv` SHA-256: `1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae`
+- Kiểm tra tách tập (`verify_split_integrity`): `0` nguồn giao split, `0` trùng băm pixel, đúng tỷ lệ `80/10/10` (`4,000 / 500 / 500` nguồn).
+
+## 3. Huấn luyện, tài nguyên và checkpoint đã chọn (`A03`)
+- Kiến trúc: `CaptchaCNN` (`576,512` tham số, ~`2.20 MiB` fp32)
+- Tổng thời gian huấn luyện 12 epochs trên CPU (`batch_size=16`, `num_workers=0`): `802.717 s` (~`13.38 phút`)
+- Đo Peak RSS trên smoke baseline: `498.47 MB` (`batch_size=16`) và `421.40 MB` (`batch_size=8`, phương án dự phòng RAM)
+- Checkpoint chọn theo validation: **Epoch 12** (`best_val_loss = 0.009795`, `best_val_char_acc = 99.88%`, `best_val_seq_acc = 99.40%`)
+- `models/cnn_best.pt` SHA-256: `713cc2587b3eacca601615e73b1845d64d27116540b3bf59ae4ee2020f82e509` (`2,315,965` bytes, lưu cục bộ)
+- `train_log.json` SHA-256: `d67f63317c7e12dea9fe83628da9c94fa81371803180c848f61744426088d465`
+
+## 4. Kết quả đo chính thức (`A04`, `run_id = full_l03_seed42`)
+- `evidence/cnn/results.csv` SHA-256: `22d5546c9ccc1ca81d0c6d74fff9fef24873b277af3e5f629ad53684a58465f7` (đã xác minh `read_machine(..., "CNN", manifest)` hợp lệ `1,500` dòng, `0` lỗi kỹ thuật, `0` dòng trống).
+- Lệnh tái lập:
+  - `python -m src.cnn.train --manifest data/captchas/manifest.csv --config config/cnn.json --checkpoint models/cnn_best.pt --log evidence/cnn/runs/full_l03_seed42/train_log.json`
+  - `python -m src.cnn.evaluator --manifest data/captchas/manifest.csv --config config/cnn.json --checkpoint models/cnn_best.pt --run-id full_l03_seed42 --output evidence/cnn/results.csv --error-log evidence/cnn/runs/full_l03_seed42/errors.json`
+
+### Bảng A · Full Test Evaluation (`n = 1,500`, 500 mẫu mỗi mức)
+| Mức | expected | valid | correct | wrong | blank | missing | technical_errors | excluded | accuracy_pct (raw) | accuracy (%) | char_acc (%) | mean_ms | median_ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Low | 500 | 500 | 500 | 0 | 0 | 0 | 0 | 0 | 100.0 | 100.00% | 100.00% | 2.464 | 2.407 |
+| Medium | 500 | 500 | 499 | 1 | 0 | 0 | 0 | 0 | 99.8 | 99.80% | 99.96% | 2.490 | 2.428 |
+| High | 500 | 500 | 495 | 5 | 0 | 0 | 0 | 0 | 99.0 | 99.00% | 99.80% | 2.519 | 2.460 |
+| **Tổng Full Test** | **1,500** | **1,500** | **1,494** | **6** | **0** | **0** | **0** | **0** | **99.6** | **99.60%** | **99.92%** | **2.491** | **2.430** |
+
+### Bảng B · Common 15-ID Subset (`n = 15`, lọc từ cùng `run_id = full_l03_seed42`)
+| Mức | expected | valid | correct | wrong | blank | missing | technical_errors | excluded | accuracy_pct (raw) | accuracy (%) | char_acc (%) | mean_ms | median_ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Low | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 100.0 | 100.00% | 100.00% | 2.584 | 2.540 |
+| Medium | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 100.0 | 100.00% | 100.00% | 2.512 | 2.474 |
+| High | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 100.0 | 100.00% | 100.00% | 2.659 | 2.416 |
+| **Tổng Common 15 ID** | **15** | **15** | **15** | **0** | **0** | **0** | **0** | **0** | **100.0** | **100.00%** | **100.00%** | **2.585** | **2.474** |
+
+## 5. Đối chứng Low → High (nhánh E của TC16)
+- Độ chính xác toàn chuỗi giảm nhẹ `-1.00 điểm phần trăm` từ `Low` (`100.00%`) xuống `High` (`99.00%`), chỉ sai `6/1,500` mẫu trên toàn bộ tập test (`1` mẫu Medium, `5` mẫu High).
+- Độ trễ suy luận trên CPU ổn định ở mức `~2.41–2.46 ms/ảnh` (chênh lệch trung vị Low → High chỉ `+0.053 ms`).
+
+## 6. Minh chứng biểu đồ đính kèm
+- `evidence/cnn/approved/cnn_architecture_tensor.png`
+- `evidence/cnn/approved/full_training_curves.png`
+- `evidence/cnn/approved/full_test_metrics.png`
+- `evidence/cnn/approved/cpu_ram_projection.png`
