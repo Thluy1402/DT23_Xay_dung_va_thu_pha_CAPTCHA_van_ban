@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytesseract
+from PIL import Image, UnidentifiedImageError
 
 from src.common.contracts import read_machine, validate_table
 from src.common.utils import dataset_identity, require_same_dataset, resolve_image
@@ -84,15 +85,41 @@ def _create_unique_temp(parent: Path, prefix: str, suffix: str) -> Path:
         return Path(tmp.name)
 
 
-def _publish_no_overwrite(tmp_path: Path, target_path: Path) -> None:
-    """F2: Công bố file an toàn tuyệt đối không ghi đè nếu target xuất hiện sau bước kiểm tra tồn tại."""
+def _publish_no_overwrite(tmp_path: Path, target_path: Path) -> tuple[int, int]:
+    """F2a/F2b: Tạo hard link nguyên tử không ghi đè và trả về (st_dev, st_ino) để định danh quyền sở hữu.
+
+    Không xóa tmp_path tại đây để tránh lỗi dọn file tạm làm rollback không nhất quán giữa CSV và metadata.
+    """
     try:
         os.link(tmp_path, target_path)
     except FileExistsError as exc:
         raise FileExistsError(
             f"Phát hiện file đích vừa xuất hiện trước khi công bố, hủy để tránh ghi đè: {target_path}"
         ) from exc
-    tmp_path.unlink(missing_ok=True)
+    st = os.lstat(target_path)
+    return (st.st_dev, st.st_ino)
+
+
+def _rollback_owned_file(target_path: Path, expected_id: tuple[int, int]) -> None:
+    """F2a: Chỉ xóa file nếu đúng là file do chính phiên chạy hiện tại tạo (khớp st_dev, st_ino)."""
+    try:
+        st = os.lstat(target_path)
+    except FileNotFoundError:
+        return
+    if (st.st_dev, st.st_ino) == expected_id:
+        target_path.unlink(missing_ok=True)
+
+
+def _decode_image(img_path: Path) -> Image.Image:
+    """F4: Giải mã PNG vào bộ nhớ trước khi gọi engine để tách bạch hoàn toàn [IMAGE_ERROR] và [ENGINE_ERROR]."""
+    if not img_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy ảnh: {img_path}")
+    try:
+        with Image.open(img_path) as raw:
+            raw.load()
+            return raw.copy()
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
+        raise ValueError(f"Ảnh hỏng hoặc sai định dạng: {img_path}") from exc
 
 
 def _verify_full_dataset_binding(
@@ -205,12 +232,11 @@ def evaluate(
         label = row["label"].strip().upper()
         rel_path = row.get("image_path") or row.get("path") or ""
 
+        # F4: Giải mã PNG ngay ở khối IMAGE_ERROR để PNG hỏng không bao giờ bị gắn nhầm ENGINE_ERROR
         try:
-            img_path = resolve_image(rel_path)
-            if not Path(img_path).is_file():
-                raise FileNotFoundError(f"Không tìm thấy ảnh: {img_path}")
-        except (FileNotFoundError, ValueError, OSError) as exc:
-            # F4: Phân loại riêng lỗi đọc ảnh
+            img_path = Path(resolve_image(rel_path))
+            decoded_img = _decode_image(img_path)
+        except (FileNotFoundError, ValueError, OSError, SyntaxError) as exc:
             errors.append(f"{sample_id} ({level}) [IMAGE_ERROR]: {type(exc).__name__}: {exc}")
             results.append(
                 {
@@ -227,7 +253,7 @@ def evaluate(
             continue
 
         try:
-            pred, duration_ms = recognize_with_timing(img_path, cfg)
+            pred, duration_ms = recognize_with_timing(decoded_img, cfg)
             if pred == "":
                 status = "blank"
                 correct = "0"
@@ -247,7 +273,6 @@ def evaluate(
                 }
             )
         except Exception as exc:
-            # F4: Phân loại riêng lỗi engine OCR
             errors.append(f"{sample_id} ({level}) [ENGINE_ERROR]: {type(exc).__name__}: {exc}")
             results.append(
                 {
@@ -264,7 +289,7 @@ def evaluate(
 
     # F3: Quản lý file tạm ngay trong try...except để dọn sạch kể cả khi lần tạo file tạm sau bị lỗi
     session_temps: list[Path] = []
-    published: list[Path] = []
+    published: list[tuple[Path, tuple[int, int]]] = []
 
     try:
         tmp_csv = _create_unique_temp(output.parent, f".{output.stem}_", ".csv.tmp")
@@ -315,24 +340,35 @@ def evaluate(
         if tmp_err is not None:
             tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
 
-        # F2: Công bố không ghi đè (dùng os.link) và rollback toàn bộ nếu bất kỳ bước nào lỗi
-        _publish_no_overwrite(tmp_csv, output)
-        published.append(output)
+        # F2a: Công bố toàn bộ bằng os.link và lưu (st_dev, st_ino) để rollback không xóa nhầm file tiến trình khác
+        csv_id = _publish_no_overwrite(tmp_csv, output)
+        published.append((output, csv_id))
 
-        _publish_no_overwrite(tmp_meta, metadata_path)
-        published.append(metadata_path)
+        meta_id = _publish_no_overwrite(tmp_meta, metadata_path)
+        published.append((metadata_path, meta_id))
 
         if tmp_err is not None:
-            _publish_no_overwrite(tmp_err, error_log_path)
-            published.append(error_log_path)
+            err_id = _publish_no_overwrite(tmp_err, error_log_path)
+            published.append((error_log_path, err_id))
     except Exception:
-        for p in published:
-            if p.exists():
-                p.unlink(missing_ok=True)
+        for path, owned_id in reversed(published):
+            _rollback_owned_file(path, owned_id)
         for p in session_temps:
-            if p.exists():
-                p.unlink(missing_ok=True)
+            try:
+                if p.exists():
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
         raise
+    else:
+        # F2b: Chỉ dọn file tạm sau khi TẤT CẢ file đích đã công bố nhất quán.
+        # Lỗi dọn file tạm không được rollback bộ CSV + metadata đã công bố hợp lệ.
+        for p in session_temps:
+            try:
+                if p.exists():
+                    p.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     return output
 

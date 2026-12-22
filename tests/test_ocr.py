@@ -1,13 +1,14 @@
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from PIL import Image
 
-from src.ocr.evaluator import _publish_no_overwrite, evaluate
+from src.ocr.evaluator import _publish_no_overwrite, _rollback_owned_file, evaluate
 from src.ocr.recognizer import recognize
 
 EXPECTED_HEADER = [
@@ -91,6 +92,9 @@ def test_regression_preserve_preexisting_tmp_file(tmp_path: Path):
     common = dataset_dir / "common.csv"
     common.write_text("sample_id\n", encoding="utf-8")
 
+    ok_img = dataset_dir / "S1.png"
+    Image.new("RGB", (120, 40), color="white").save(ok_img)
+
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     out_csv = out_dir / "results.csv"
@@ -120,7 +124,7 @@ def test_regression_preserve_preexisting_tmp_file(tmp_path: Path):
             "src.ocr.evaluator._verify_full_dataset_binding",
             return_value=(fake_identity, test_rows, []),
         ),
-        patch("src.ocr.evaluator.resolve_image", return_value=dataset_dir / "S1.png"),
+        patch("src.ocr.evaluator.resolve_image", return_value=ok_img),
         patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 10.0)),
         patch("src.ocr.evaluator.read_machine", side_effect=RuntimeError("boom")),
     ):
@@ -172,6 +176,65 @@ def test_f2_publish_no_overwrite_raises_when_target_exists(tmp_path: Path):
 
     assert target.read_text(encoding="utf-8") == "existing-data"
     assert tmp_file.exists()
+
+
+def test_f2a_rollback_does_not_delete_file_created_by_other_process(tmp_path: Path):
+    """F2a HIGH: Rollback tuyệt đối không xóa file nếu (st_dev, st_ino) đã thuộc về tiến trình khác."""
+    other_proc_file = tmp_path / "results.csv"
+    other_proc_file.write_text("other-process-data", encoding="utf-8")
+    fake_owned_id = (0, 0)
+
+    _rollback_owned_file(other_proc_file, fake_owned_id)
+
+    assert other_proc_file.exists()
+    assert other_proc_file.read_text(encoding="utf-8") == "other-process-data"
+
+
+def test_f2b_temp_unlink_failure_does_not_leave_csv_without_metadata(tmp_path: Path):
+    """F2b MEDIUM: Nếu unlink file tạm thất bại sau khi link, bộ CSV + metadata vẫn công bố nhất quán."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+    common = dataset_dir / "common.csv"
+    common.write_text("sample_id\n", encoding="utf-8")
+
+    ok_img = dataset_dir / "S1.png"
+    Image.new("RGB", (120, 40), color="white").save(ok_img)
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+
+    fake_identity = {"dataset_version": "custom-f2b", "manifest": "a" * 64, "common": "b" * 64}
+    test_rows = [
+        {"sample_id": "S1", "level": "Low", "split": "test", "label": "AB34K", "image_path": "S1.png"}
+    ]
+
+    real_unlink = Path.unlink
+
+    def fail_tmp_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.name.endswith(".tmp"):
+            raise OSError("locked temp file")
+        real_unlink(self, missing_ok=missing_ok)
+
+    with (
+        patch(
+            "src.ocr.evaluator._verify_full_dataset_binding",
+            return_value=(fake_identity, test_rows, []),
+        ),
+        patch("src.ocr.evaluator.resolve_image", return_value=ok_img),
+        patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 5.0)),
+        patch("src.ocr.evaluator.read_machine", return_value=[]),
+        patch("src.ocr.evaluator.validate_table", return_value=None),
+        patch("src.ocr.evaluator._resolve_tesseract_cmd", return_value="tesseract"),
+        patch("src.ocr.evaluator.subprocess.check_output", return_value="tesseract v5.5.3\n"),
+        patch.object(Path, "unlink", fail_tmp_unlink),
+    ):
+        evaluate(manifest, {"profile": "custom"}, "run_f2b", out_csv)
+
+    assert out_csv.exists()
+    assert out_csv.with_name("results.metadata.json").exists()
 
 
 def test_f3_cleanup_first_temp_when_second_temp_creation_fails(tmp_path: Path):
@@ -268,6 +331,45 @@ def test_f4_distinguish_image_error_from_engine_error(tmp_path: Path):
     err_log = out_csv.with_name("results.errors.log").read_text(encoding="utf-8")
     assert "[IMAGE_ERROR]" in err_log
     assert "[ENGINE_ERROR]" in err_log
+
+
+def test_f4_corrupt_png_classified_as_image_error(tmp_path: Path):
+    """F4 MEDIUM: File PNG hỏng phải được phân loại [IMAGE_ERROR], tuyệt đối không phải [ENGINE_ERROR]."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+    common = dataset_dir / "common.csv"
+    common.write_text("sample_id\n", encoding="utf-8")
+
+    corrupt_png = dataset_dir / "corrupt.png"
+    corrupt_png.write_bytes(b"\x89PNG\r\n\x1a\ncorrupt-payload")
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+
+    fake_identity = {"dataset_version": "custom-f4-png", "manifest": "a" * 64, "common": "b" * 64}
+    test_rows = [
+        {"sample_id": "S_BAD", "level": "Low", "split": "test", "label": "AB34K", "image_path": "corrupt.png"}
+    ]
+
+    with (
+        patch(
+            "src.ocr.evaluator._verify_full_dataset_binding",
+            return_value=(fake_identity, test_rows, []),
+        ),
+        patch("src.ocr.evaluator.resolve_image", return_value=corrupt_png),
+        patch("src.ocr.evaluator.read_machine", return_value=[]),
+        patch("src.ocr.evaluator.validate_table", return_value=None),
+        patch("src.ocr.evaluator._resolve_tesseract_cmd", return_value="tesseract"),
+        patch("src.ocr.evaluator.subprocess.check_output", return_value="tesseract v5.5.3\n"),
+    ):
+        evaluate(manifest, {"profile": "custom"}, "run_f4_png", out_csv)
+
+    err_log = out_csv.with_name("results.errors.log").read_text(encoding="utf-8")
+    assert "[IMAGE_ERROR]" in err_log
+    assert "[ENGINE_ERROR]" not in err_log
 
 
 def test_tc07(tmp_path: Path):
