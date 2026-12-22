@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from src.ocr.evaluator import evaluate
+from src.ocr.evaluator import _publish_no_overwrite, evaluate
 from src.ocr.recognizer import recognize
 
 EXPECTED_HEADER = [
@@ -144,6 +144,130 @@ def test_regression_reject_output_inside_dataset_dir(tmp_path: Path):
         evaluate(manifest, {"profile": "full"}, "run_inside", inside_output)
 
     assert not inside_output.exists()
+
+
+def test_f1_reject_output_inside_official_dataset_when_manifest_is_copy(tmp_path: Path):
+    """F1 HIGH: Dùng manifest bản sao ngoài dataset nhưng vẫn chặn ghi vào data/captchas chính thức."""
+    copy_dir = tmp_path / "manifest_copy"
+    copy_dir.mkdir()
+    manifest_copy = copy_dir / "manifest.csv"
+    manifest_copy.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+
+    official_target = Path("data/captchas/ocr_should_fail.csv")
+    with pytest.raises(ValueError, match="bên trong thư mục dataset"):
+        evaluate(manifest_copy, {"profile": "full"}, "run_f1", official_target)
+
+    assert not official_target.exists()
+
+
+def test_f2_publish_no_overwrite_raises_when_target_exists(tmp_path: Path):
+    """F2 HIGH: Không ghi đè file đích nếu file đích xuất hiện sau bước kiểm tra tồn tại."""
+    tmp_file = tmp_path / "new.tmp"
+    tmp_file.write_text("new-data", encoding="utf-8")
+    target = tmp_path / "results.csv"
+    target.write_text("existing-data", encoding="utf-8")
+
+    with pytest.raises(FileExistsError, match="ghi đè"):
+        _publish_no_overwrite(tmp_file, target)
+
+    assert target.read_text(encoding="utf-8") == "existing-data"
+    assert tmp_file.exists()
+
+
+def test_f3_cleanup_first_temp_when_second_temp_creation_fails(tmp_path: Path):
+    """F3 LOW: Dọn sạch file tạm đầu tiên nếu lần tạo file tạm tiếp theo thất bại."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+
+    created_temps: list[Path] = []
+    real_create = __import__(
+        "src.ocr.evaluator", fromlist=["_create_unique_temp"]
+    )._create_unique_temp
+
+    def flaky_create(parent: Path, prefix: str, suffix: str) -> Path:
+        if len(created_temps) == 1:
+            raise OSError("disk full on second temp")
+        p = real_create(parent, prefix, suffix)
+        created_temps.append(p)
+        return p
+
+    fake_identity = {"dataset_version": "custom-f3", "manifest": "a" * 64, "common": "b" * 64}
+    test_rows = [
+        {"sample_id": "S1", "level": "Low", "split": "test", "label": "AB34K", "image_path": "S1.png"}
+    ]
+    fake_img = dataset_dir / "S1.png"
+    Image.new("RGB", (120, 40), color="white").save(fake_img)
+
+    with (
+        patch(
+            "src.ocr.evaluator._verify_full_dataset_binding",
+            return_value=(fake_identity, test_rows, []),
+        ),
+        patch("src.ocr.evaluator.resolve_image", return_value=fake_img),
+        patch("src.ocr.evaluator.recognize_with_timing", return_value=("AB34K", 5.0)),
+        patch("src.ocr.evaluator._create_unique_temp", side_effect=flaky_create),
+    ):
+        with pytest.raises(OSError, match="disk full"):
+            evaluate(manifest, {"profile": "custom"}, "run_f3", out_csv)
+
+    assert len(created_temps) == 1
+    assert not created_temps[0].exists()
+
+
+def test_f4_distinguish_image_error_from_engine_error(tmp_path: Path):
+    """F4 MEDIUM: Phân loại rõ [IMAGE_ERROR] và [ENGINE_ERROR] trong file error log."""
+    dataset_dir = tmp_path / "dataset"
+    dataset_dir.mkdir()
+    manifest = dataset_dir / "manifest.csv"
+    manifest.write_text("sample_id,level,split,label,image_path\n", encoding="utf-8")
+    common = dataset_dir / "common.csv"
+    common.write_text("sample_id\n", encoding="utf-8")
+
+    ok_img = dataset_dir / "S2.png"
+    Image.new("RGB", (120, 40), color="white").save(ok_img)
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    out_csv = out_dir / "results.csv"
+
+    fake_identity = {"dataset_version": "custom-f4", "manifest": "a" * 64, "common": "b" * 64}
+    test_rows = [
+        {"sample_id": "S1", "level": "Low", "split": "test", "label": "AB34K", "image_path": "missing.png"},
+        {"sample_id": "S2", "level": "Low", "split": "test", "label": "AB34K", "image_path": "S2.png"},
+    ]
+
+    with (
+        patch(
+            "src.ocr.evaluator._verify_full_dataset_binding",
+            return_value=(fake_identity, test_rows, []),
+        ),
+        patch(
+            "src.ocr.evaluator.resolve_image",
+            side_effect=[dataset_dir / "missing.png", ok_img],
+        ),
+        patch(
+            "src.ocr.evaluator.recognize_with_timing",
+            side_effect=RuntimeError("tesseract crashed"),
+        ),
+        patch("src.ocr.evaluator.read_machine", return_value=[]),
+        patch("src.ocr.evaluator.validate_table", return_value=None),
+        patch("src.ocr.evaluator._resolve_tesseract_cmd", return_value="tesseract"),
+        patch(
+            "src.ocr.evaluator.subprocess.check_output",
+            return_value="tesseract v5.5.3\n",
+        ),
+    ):
+        evaluate(manifest, {"profile": "custom"}, "run_f4", out_csv)
+
+    err_log = out_csv.with_name("results.errors.log").read_text(encoding="utf-8")
+    assert "[IMAGE_ERROR]" in err_log
+    assert "[ENGINE_ERROR]" in err_log
 
 
 def test_tc07(tmp_path: Path):

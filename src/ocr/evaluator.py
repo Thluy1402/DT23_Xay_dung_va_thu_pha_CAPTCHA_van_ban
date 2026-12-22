@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import tempfile
@@ -50,15 +51,24 @@ def _load_ocr_config(config: dict[str, Any] | Path | None) -> dict[str, Any]:
     raise TypeError("config phải là dict hoặc Path tới file JSON.")
 
 
-def _assert_outside_dataset(targets: tuple[Path, ...], dataset_dir: Path) -> None:
-    """Chặn toàn bộ đường dẫn đầu ra (CSV, metadata, error log, file tạm) nằm trong thư mục dataset."""
-    resolved_dataset_dir = dataset_dir.resolve()
+def _protected_dataset_dirs(manifest: Path) -> list[Path]:
+    """F1: Bảo vệ cả thư mục chứa manifest lẫn thư mục dataset chính thức data/captchas."""
+    dirs = [manifest.resolve().parent]
+    official_dir = Path("data/captchas").resolve()
+    if official_dir not in dirs:
+        dirs.append(official_dir)
+    return dirs
+
+
+def _assert_outside_datasets(targets: tuple[Path, ...], protected_dirs: list[Path]) -> None:
+    """F1: Chặn toàn bộ đường dẫn đầu ra nằm trong bất kỳ thư mục dataset được bảo vệ nào."""
     for target in targets:
         resolved_target = target.resolve()
-        if resolved_target == resolved_dataset_dir or resolved_target.is_relative_to(resolved_dataset_dir):
-            raise ValueError(
-                f"Không được phép ghi đầu ra bên trong thư mục dataset ({resolved_dataset_dir}): {resolved_target}"
-            )
+        for protected in protected_dirs:
+            if resolved_target == protected or resolved_target.is_relative_to(protected):
+                raise ValueError(
+                    f"Không được phép ghi đầu ra bên trong thư mục dataset ({protected}): {resolved_target}"
+                )
 
 
 def _create_unique_temp(parent: Path, prefix: str, suffix: str) -> Path:
@@ -72,6 +82,17 @@ def _create_unique_temp(parent: Path, prefix: str, suffix: str) -> Path:
         delete=False,
     ) as tmp:
         return Path(tmp.name)
+
+
+def _publish_no_overwrite(tmp_path: Path, target_path: Path) -> None:
+    """F2: Công bố file an toàn tuyệt đối không ghi đè nếu target xuất hiện sau bước kiểm tra tồn tại."""
+    try:
+        os.link(tmp_path, target_path)
+    except FileExistsError as exc:
+        raise FileExistsError(
+            f"Phát hiện file đích vừa xuất hiện trước khi công bố, hủy để tránh ghi đè: {target_path}"
+        ) from exc
+    tmp_path.unlink(missing_ok=True)
 
 
 def _verify_full_dataset_binding(
@@ -157,21 +178,21 @@ def evaluate(
     output = Path(output).resolve()
     cfg = _load_ocr_config(config)
 
-    dataset_dir = manifest.parent
+    protected_dirs = _protected_dataset_dirs(manifest)
     metadata_path = output.with_name(f"{output.stem}.metadata.json")
     error_log_path = output.with_name(f"{output.stem}.errors.log")
 
-    # 1. Chặn ghi bất kỳ đầu ra nào bên trong thư mục dataset
-    _assert_outside_dataset((output, metadata_path, error_log_path), dataset_dir)
+    # F1: Chặn ghi đầu ra vào cả thư mục chứa manifest lẫn thư mục dataset chính thức data/captchas
+    _assert_outside_datasets((output, metadata_path, error_log_path), protected_dirs)
 
-    # 2. Kiểm tra TOÀN BỘ đường dẫn đầu ra trước khi ghi (không ghi đè kết quả cũ)
+    # Kiểm tra TOÀN BỘ đường dẫn đầu ra trước khi ghi (không ghi đè kết quả cũ)
     for target in (output, metadata_path, error_log_path):
         if target.exists():
             raise FileExistsError(
                 f"Đường dẫn đầu ra đã tồn tại: {target}. Hãy dùng run_id hoặc đường dẫn mới."
             )
 
-    # 3. Xác minh toàn vẹn manifest, common.csv và dataset_identity TRƯỚC khi chạy OCR
+    # Xác minh toàn vẹn manifest, common.csv và dataset_identity TRƯỚC khi chạy OCR
     local_identity, test_rows, common_rows = _verify_full_dataset_binding(manifest, cfg)
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -186,6 +207,26 @@ def evaluate(
 
         try:
             img_path = resolve_image(rel_path)
+            if not Path(img_path).is_file():
+                raise FileNotFoundError(f"Không tìm thấy ảnh: {img_path}")
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            # F4: Phân loại riêng lỗi đọc ảnh
+            errors.append(f"{sample_id} ({level}) [IMAGE_ERROR]: {type(exc).__name__}: {exc}")
+            results.append(
+                {
+                    "run_id": run_id,
+                    "sample_id": sample_id,
+                    "level": level,
+                    "method": "OCR",
+                    "prediction": "",
+                    "status": "technical_error",
+                    "correct": "",
+                    "duration_ms": "",
+                }
+            )
+            continue
+
+        try:
             pred, duration_ms = recognize_with_timing(img_path, cfg)
             if pred == "":
                 status = "blank"
@@ -206,7 +247,8 @@ def evaluate(
                 }
             )
         except Exception as exc:
-            errors.append(f"{sample_id} ({level}): {type(exc).__name__}: {exc}")
+            # F4: Phân loại riêng lỗi engine OCR
+            errors.append(f"{sample_id} ({level}) [ENGINE_ERROR]: {type(exc).__name__}: {exc}")
             results.append(
                 {
                     "run_id": run_id,
@@ -220,21 +262,24 @@ def evaluate(
                 }
             )
 
-    # 4. Tạo file tạm duy nhất thuộc riêng phiên chạy hiện tại (không ghi đè/xóa file .tmp cũ)
-    tmp_csv = _create_unique_temp(output.parent, f".{output.stem}_", ".csv.tmp")
-    tmp_meta = _create_unique_temp(output.parent, f".{output.stem}_", ".metadata.json.tmp")
-    tmp_err: Path | None = None
-    if errors:
-        tmp_err = _create_unique_temp(output.parent, f".{output.stem}_", ".errors.log.tmp")
-
-    session_temps: list[Path] = [tmp_csv, tmp_meta]
-    if tmp_err is not None:
-        session_temps.append(tmp_err)
-
-    _assert_outside_dataset(tuple(session_temps), dataset_dir)
+    # F3: Quản lý file tạm ngay trong try...except để dọn sạch kể cả khi lần tạo file tạm sau bị lỗi
+    session_temps: list[Path] = []
     published: list[Path] = []
 
     try:
+        tmp_csv = _create_unique_temp(output.parent, f".{output.stem}_", ".csv.tmp")
+        session_temps.append(tmp_csv)
+
+        tmp_meta = _create_unique_temp(output.parent, f".{output.stem}_", ".metadata.json.tmp")
+        session_temps.append(tmp_meta)
+
+        tmp_err: Path | None = None
+        if errors:
+            tmp_err = _create_unique_temp(output.parent, f".{output.stem}_", ".errors.log.tmp")
+            session_temps.append(tmp_err)
+
+        _assert_outside_datasets(tuple(session_temps), protected_dirs)
+
         with tmp_csv.open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=EXPECTED_HEADER)
             writer.writeheader()
@@ -270,13 +315,15 @@ def evaluate(
         if tmp_err is not None:
             tmp_err.write_text("\n".join(errors) + "\n", encoding="utf-8")
 
-        # Công bố nguyên tử & rollback nếu thất bại
-        tmp_csv.replace(output)
+        # F2: Công bố không ghi đè (dùng os.link) và rollback toàn bộ nếu bất kỳ bước nào lỗi
+        _publish_no_overwrite(tmp_csv, output)
         published.append(output)
-        tmp_meta.replace(metadata_path)
+
+        _publish_no_overwrite(tmp_meta, metadata_path)
         published.append(metadata_path)
+
         if tmp_err is not None:
-            tmp_err.replace(error_log_path)
+            _publish_no_overwrite(tmp_err, error_log_path)
             published.append(error_log_path)
     except Exception:
         for p in published:
