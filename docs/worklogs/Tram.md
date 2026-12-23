@@ -1,27 +1,25 @@
 # Nhật ký Trâm
 
-CHƯA CẬP NHẬT
-
 ## Tuần 1
 
-- Công việc và người thực hiện —
-- Tệp và PR —
-- Kết quả —
-- Khó khăn —
-- Kế hoạch tiếp —
+- Công việc và người thực hiện — Trâm xác minh môi trường kiểm thử cục bộ (`Python 3.13.14`, `torch 2.16.0+cpu`, `pillow 13.0.0`, `numpy 2.4.6`, `pytest 9.2.0`; ghi nhận lệch mục tiêu `Python 3.11` / `torch==2.12.1+cpu` của `requirements.txt`), đối chiếu hợp đồng `DATA_CONTRACT.md` v1.0.0, `ARCHITECTURE.md` và `smoke` L02 (`manifest.csv` SHA-256 `c0b33ba2...`). Hoàn thành A01: thiết kế luồng tensor `N×1×64×160 → N×5×32`, chốt cấu hình `config/cnn.json` (`device=cpu`, `batch_size=16`, `num_workers=0`, dự phòng `fallback_batch_size=8`) và vẽ sơ đồ kiến trúc `cnn_architecture_tensor.png`.
+- Tệp và PR — Nhánh `feature/tram-cnn` trên nền `develop`, cập nhật `config/cnn.json`, `evidence/cnn/approved/cnn_architecture_tensor.png`.
+- Kết quả — Kiến trúc `CaptchaCNN` (`576,512` tham số, ~`2.20 MiB` fp32) dùng 4 khối `Conv2d + GroupNorm(8) + ReLU + MaxPool2d(2)` và 5 đầu vị trí độc lập, bảo đảm tương thích lô `N=1` ở cả `train()` và `eval()`.
+- Khó khăn — Khi thử nghiệm nút cổ chai tuyến tính đơn `256` chiều trên 1.050 mẫu giả lập, độ chính xác validation bị nghẽn ở `4.8%`; đã chuyển sang 5 đầu tuyến tính theo vị trí kết hợp đảo cực `1 - x`, giúp validation tăng lên `47.5%` ký tự (`61.2%` với BN) sau 12–13 epoch.
+- Kế hoạch tiếp — Triển khai A02 (`dataset.py`, `model.py`) và kiểm thử TC09–TC10.
 
 ## Tuần 2
 
-- Công việc và người thực hiện —
-- Tệp và PR —
-- Kết quả —
-- Khó khăn —
-- Kế hoạch tiếp —
+- Công việc và người thực hiện — Trâm hoàn thiện A02 (`src/cnn/dataset.py`, `src/cnn/model.py`, `src/cnn/__init__.py`), A03 (`src/cnn/train.py`) và A04 (`src/cnn/evaluator.py`), kèm 9 ca kiểm thử tự động trong `tests/test_cnn.py` cho TC09–TC11 và tích hợp `L04A` (`validate`, `normalize`, `read_machine`, `dataset_identity`, `require_same_dataset`). Chạy dựng và xác minh bộ dữ liệu Full PA1-v1 (`L03`), sau đó huấn luyện (`12 epochs`, `seed=42`) và đo chính thức trên tập test `1,500` ảnh (`run_id=full_l03_seed42`).
+- Tệp và PR — `src/cnn/dataset.py`, `src/cnn/model.py`, `src/cnn/train.py`, `src/cnn/evaluator.py`, `src/cnn/__init__.py`, `tests/test_cnn.py`, `models/cnn_best.pt` (cục bộ), `evidence/cnn/results.csv` (cục bộ), `evidence/cnn/runs/full_l03_seed42/` (cục bộ), `evidence/tests/TC09..TC11/` (cục bộ) và `evidence/tests/approved/A02-A04-cnn-tests.txt`.
+- Kết quả — `pytest -v tests/test_cnn.py` đạt `9/9 PASSED`; `train()` chọn Epoch 12 theo validation (`val_char_acc = 99.88%`, `val_seq_acc = 99.40%`, `val_loss = 0.009795`, tổng thời gian CPU `802.717 s`); `evaluate()` trên Full Test (`1,500` ảnh) đạt **Low `100.00%` (500/500)**, **Medium `99.80%` (499/500)**, **High `99.00%` (495/500)**, tổng **`99.60%` (1,494/1,500)**, median suy luận CPU `2.43 ms/ảnh`, và trên `Common 15 ID` đạt `100.00% (15/15)`.
+- Khó khăn — Khi chạy kiểm thử Windows có thể phát sinh khóa tệp tạm trong `tmp_path` nếu gọi `build_dataset` lặp lại quá nhanh; đã tối ưu fixture dùng chung theo module kèm sao chép riêng cho từng ca kiểm thử.
+- Kế hoạch tiếp — Hoàn thiện báo cáo `05_cnn.md`, biểu đồ chính thức và slide gửi Quân cho A05.
 
 ## Tuần 3
 
-- Công việc và người thực hiện —
-- Tệp và PR —
-- Kết quả —
-- Khó khăn —
-- Kế hoạch tiếp —
+- Công việc và người thực hiện — Trâm hoàn thành A05 và cập nhật đầy đủ hai vòng review PR #5 của Lũy: đồng bộ nhánh `feature/tram-cnn` lên `develop` (`9a6e398`), xuất 4 biểu đồ chính thức, siết chặt xác minh `dataset_identity` + `manifest_sha256` và bỏ `--skip-identity` ở cả CLI lẫn API trực tiếp, ràng buộc gốc ảnh mà loader sử dụng với đúng thư mục dataset đã xác minh (`F5-1`, bỏ fallback `cwd`), kiểm tra va chạm/thu hồi tệp đầu ra nếu lỗi ghi (`F5-2`), rà soát tài liệu (`F5-3`) phân biệt rạch ròi việc đọc ảnh/băm `test` khi tiền kiểm toàn vẹn với việc không dùng `test` trong quá trình học và chọn mô hình, bổ sung lên `15` ca test trong `tests/test_cnn.py`, thiết lập `.venv` `Python 3.11.0` + `torch==2.12.1+cpu` + Tesseract v5.5.3 và chạy các run kiểm chứng `full_l03_seed42_py311` và `full_l03_seed42_py311_f5` (giữ nguyên toàn bộ artifact `full_l03_seed42` gốc).
+- Tệp và PR — `config/cnn.json`, `src/cnn/*`, `tests/test_cnn.py`, `docs/report/05_cnn.md`, `docs/TEST_PLAN.md`, `docs/tasks/Tram.md`, `docs/AI_USAGE.md`, `docs/worklogs/Tram.md`, `evidence/cnn/approved/`, `evidence/tests/approved/A02-A04-cnn-tests.txt`; cập nhật nhánh `feature/tram-cnn` (PR #5 vào `develop`) và bàn giao riêng cho Lũy gói `cnn_best.pt`, `train_log.json`, CSV + metadata + `errors.json` + SHA-256 của `full_l03_seed42`, `full_l03_seed42_py311` và `full_l03_seed42_py311_f5`.
+- Kết quả — `pytest -v tests/test_cnn.py` đạt `15/15 PASSED` trên `Python 3.11.0` (`torch==2.12.1+cpu`), `check_environment.py` báo `Lab: PRESENT`; cả hai lượt kiểm chứng `full_l03_seed42_py311` và `full_l03_seed42_py311_f5` dùng nguyên `models/cnn_best.pt` đều khớp `1,500/1,500` dự đoán với `full_l03_seed42` (`99.60%` Full Test, `100.00%` Common 15 ID), đồng thời giữ nguyên SHA-256 của checkpoint và CSV gốc.
+- Khó khăn — Ban đầu chạy `A03`/`A04` trên `Python 3.13.14` (`torch 2.16.0+cpu`), nên khi kiểm `verify_dataset("full")` trên `Python 3.11.0` có lệch trường `python` trong `data/captchas/metadata.json` cũ; đã tái tạo lại bộ `smoke` và `full` trên `Python 3.11.0` cho đúng SHA-256 chuẩn `references` rồi thực hiện đầy đủ kiểm chứng trên môi trường `Python 3.11.0` của nhóm.
+- Kế hoạch tiếp — Chờ Lũy kiểm tra gói bàn giao `cnn_best.pt` + metadata trên máy nhóm trưởng, review cập nhật PR #5 để merge vào `develop`, và phối hợp Quân/Lũy chạy tích hợp `TC16` khi `T03` (`OCR`) và `Q03` (`Khảo sát`) hoàn tất.

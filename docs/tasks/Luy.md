@@ -16,7 +16,7 @@ Python 3.11, Git, GitHub, IDE, Markdown, pytest, Pillow.
 
 ## 4. Chuẩn bị
 
-Sau khi nhóm trưởng thông báo develop sẵn sàng, xem [cách clone](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
+Trong TEAM01, xem [cách clone và kiểm tra đúng bản PR trước merge](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
 
     $ocr = Join-Path $env:LOCALAPPDATA 'Programs\Tesseract-OCR'
     $env:Path = "$ocr;$env:Path"
@@ -69,7 +69,7 @@ Trong các lệnh bên dưới, thay python bằng `.\.venv\Scripts\python.exe -
 |evidence/README.md|Quy tắc minh chứng|
 |evidence/generator/.gitkeep|Giữ thư mục evidence/generator|
 |evidence/tests/.gitkeep|Giữ thư mục evidence/tests|
-|main.py|Hiển thị trạng thái INIT01|
+|main.py|Hiển thị trạng thái L03|
 |requirements.txt|Phiên bản Python trực tiếp và gián tiếp|
 |scripts/check_environment.py|Kiểm kê môi trường|
 |scripts/check_submission.py|Kiểm kê hồ sơ|
@@ -81,6 +81,7 @@ Trong các lệnh bên dưới, thay python bằng `.\.venv\Scripts\python.exe -
 |src/generator/captcha_generator.py|Sinh ảnh gốc|
 |src/generator/dataset_builder.py|Lập danh mục ảnh|
 |src/generator/noise.py|Áp dụng mức nhiễu|
+|tests/test_dataset.py|Kiểm tra full, lỗi dữ liệu và công bố|
 |tests/test_generator.py|Kiểm thử generator|
 |tests/test_integration.py|Kiểm thử integration|
 
@@ -112,6 +113,19 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 10. Giao tiếp
 
+### TEAM01 · Lũy tự kiểm tra [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+- [ ] Ghi SHA đã đọc, đối chiếu header, khóa, Full và Common, thời gian ms. Common chính thức chỉ dùng test của bản cuối đã khóa. Không ghép khác profile, phiên bản hoặc checksum.
+- [ ] Kiểm SHA, nhánh đích và phản hồi độc lập của từng người.
+- [ ] Đối chiếu phiên bản, checksum, khóa nguồn và chọn common trước đo.
+- [ ] Ghi kết luận bằng tài khoản của mình, nêu điểm còn vướng. Đối chiếu kết quả kiểm tra từng máy đã lọc thông tin riêng.
+
+Sau TEAM01, chỉ bắt đầu L02 khi được phép. Chuẩn bị kế hoạch smoke 50 nguồn × 3, chia 40/5/5.
+
+### Giao diện v1
+
+Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. L01 đối chiếu HEADERS với bốn CSV, yêu cầu từng người xác nhận khóa, hai phạm vi và ms trong PR. L02 giao smoke với 40/5/5 nguồn, checksum và common riêng. L03 khóa full sau khi nhận phản hồi. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
+
 Đọc [header và khóa](../DATA_CONTRACT.md), [thứ tự tích hợp](../management/INTEGRATION_PLAN.md) và [giao thức khảo sát](../SURVEY_PROTOCOL.md). Dùng một manifest.csv có split, cùng 15 ID test khóa trước đo. Đơn vị ms, không trộn hai bảng Full và Common. Lưu bản gốc riêng theo run_id. Gửi Lũy phiên bản, lệnh, tệp đầu ra và số lượt lỗi.
 
 ## 11. Trình tự
@@ -140,11 +154,11 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 13. Chạy module
 
-INIT01 chỉ chạy python main.py và kiểm tra import bằng python -c "import src.generator.dataset_builder". Sau khi bổ sung điểm vào, lệnh dự kiến là python -m src.generator.dataset_builder. Chưa có CLI chuyên môn.
+L02 chạy `python -m src.generator.dataset_builder` từ gốc theo [hướng dẫn tái tạo](../../data/README.md). L03 dùng `--profile full` khi chưa có full, thêm `--verify` để chỉ đọc kiểm tra. Xác nhận metadata, khóa, tham chiếu và bảo toàn smoke trước bàn giao.
 
 ## 14. Kiểm thử
 
-Từ gốc chạy python -m pytest -v tests/test_generator.py tests/test_integration.py. Cùng nhóm chạy python -m pytest -v tests/test_integration.py. Thay skip khi có logic thật. Chuẩn bị Arrange, làm Act, so Assert và lưu log.
+Từ gốc chạy python -m pytest -v tests/test_generator.py tests/test_dataset.py tests/test_integration.py. Cùng nhóm chạy python -m pytest -v tests/test_integration.py. Thay skip khi có logic thật. Chuẩn bị Arrange, làm Act, so Assert và lưu log.
 
 ## 15. Ca kiểm thử
 
@@ -152,11 +166,11 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 
 |ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
 |---|---|---|---|---|---|---|---|---|---|---|
-|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC01/|
-|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC02/|
-|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|CHƯA ĐO|NOT RUN|evidence/tests/TC03/|
-|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|CHƯA ĐO|NOT RUN|evidence/tests/TC04/|
-|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|CHƯA ĐO|NOT RUN|evidence/tests/TC05/|
+|TC01|Sinh Low|Lũy|Unit|Generator sẵn sàng|Low 1/20 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC02|Sinh Medium|Lũy|Unit|Generator sẵn sàng|Medium 3/80 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC03|Sinh High|Lũy|Unit|Generator sẵn sàng|High 5/160 đường/điểm, cùng nguồn và seed 42|Sinh hai lần, giải mã và so nền, đối chiếu cả ba mức theo mục A|Đạt đủ A, gồm pixel, tham số, nhãn và tái lập|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC04|Cấu hình lỗi|Lũy|Unit|Generator sẵn sàng|length = 0|gọi generator|từ chối trước khi ghi|L02 · test_generator.py|PASS|evidence/tests/approved/L02-review.txt|
+|TC05|Ảnh và nhãn|Lũy|Integration|Generator sẵn sàng|manifest|duyệt và mở từng ảnh|ID và khóa ngoại đúng theo B, đối chiếu nhãn với nguồn trước khi biến đổi|L04A kiểm smoke, full và khóa máy tổng hợp theo B|PASS|evidence/tests/L04A/|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu
@@ -191,7 +205,7 @@ Vì sao chia theo nguồn trước khi tăng nhiễu? Tái lập mẫu thế nà
 
 ## 21. Git và PR
 
-Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Khi đã có develop, chạy git switch develop, git pull --ff-only rồi git switch -c feature/luy-generator lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/luy-generator. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
+Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Sau khi PR #1 đã merge và Lũy thông báo, chạy git switch develop, git pull --ff-only rồi git switch feature/luy-generator nếu tiếp tục trên nhánh đã có sau khi kiểm tra lịch sử với develop. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/luy-generator. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
 
 ## 22. Thời hạn
 
@@ -208,3 +222,11 @@ Sai đường dẫn khi chạy từ src thì trở về gốc. Trùng source_id 
 ## 25. Yêu cầu hỗ trợ
 
 Khi gặp lỗi, gửi nhóm trưởng mã nhiệm vụ, nhánh, tệp liên quan, môi trường, lệnh và các bước tái hiện. Nêu kết quả mong đợi và lỗi thực tế sau khi loại thông tin riêng. Lũy cùng người phụ trách phân tích nguyên nhân và thống nhất phạm vi sửa. Chủ module phải hiểu thay đổi, kiểm tra lại và ghi kết quả trong PR. Mã nguồn cần được review trước khi tích hợp.
+
+### Bàn giao L03-FINAL
+
+Kiểm PA1-v1 theo [bảng tham chiếu](../../data/README.md), so cả ba hash và lưu phiên bản cùng lần chạy. Xác nhận giao nhãn và pixel bằng 0, smoke còn nguyên, hai lần sinh khớp 15.003 tệp. Chặn sử dụng bản full cũ và không trộn kết quả. L04A đã kiểm khóa bảng máy bằng fixture. Kiểm lại dữ liệu đo thật ở TC16.
+
+### L04A · Common
+
+Lũy kiểm src/common/contracts.py, src/common/utils.py, tests/test_common.py và test_tc05 trong tests/test_generator.py. Chạy quick pytest, đối chiếu baseline với metadata và xác nhận trường hợp trùng khóa, sai điểm, đường dẫn và trộn profile theo [kiến trúc](../ARCHITECTURE.md). Không dùng kết quả tổng hợp thử nghiệm thay số đo.

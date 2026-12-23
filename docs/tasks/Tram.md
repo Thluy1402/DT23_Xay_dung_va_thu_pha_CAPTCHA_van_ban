@@ -16,7 +16,7 @@ Python 3.11, Git, GitHub, IDE, Markdown, pytest, torch numpy Pillow matplotlib.
 
 ## 4. Chuẩn bị
 
-Sau khi nhóm trưởng thông báo develop sẵn sàng, xem [cách clone](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
+Trong TEAM01, xem [cách clone và kiểm tra đúng bản PR trước merge](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
 
     $ocr = Join-Path $env:LOCALAPPDATA 'Programs\Tesseract-OCR'
     $env:Path = "$ocr;$env:Path"
@@ -72,6 +72,19 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 10. Giao tiếp
 
+### TEAM01 · Trâm tự kiểm tra [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+- [ ] Ghi SHA đã đọc, đối chiếu header, khóa, Full và Common, thời gian ms. Common chính thức chỉ dùng test của bản cuối đã khóa. Không ghép khác profile, phiên bản hoặc checksum.
+- [ ] Kiểm TC09–11, N×1×64×160 → N×5×32, chỉ số 0–31, chia theo nguồn và lô cuối.
+- [ ] Kiểm chọn checkpoint bằng validation, đo gồm chuyển tensor, loại thời gian nạp trọng số.
+- [ ] Ghi kết luận bằng tài khoản của mình, nêu điểm còn vướng. Gửi Lũy kết quả kiểm tra máy đã lọc thông tin riêng.
+
+Khi Lũy giao việc sau TEAM01, A01 giao sơ đồ tensor và kế hoạch CPU, batch 16, num_workers 0. Ghi cách đánh giá RAM khi có smoke.
+
+### Giao diện v1
+
+Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. A01 ghi CPU, batch_size 16 và num_workers 0. A02 đối chiếu sample_id và shape cả lô cuối trên smoke. A03 kiểm TC11 trước khi học. A04 giao Quân CSV cùng mã checkpoint và run_id. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
+
 Đọc [header và khóa](../DATA_CONTRACT.md), [thứ tự tích hợp](../management/INTEGRATION_PLAN.md) và [giao thức khảo sát](../SURVEY_PROTOCOL.md). Dùng một manifest.csv có split, cùng 15 ID test khóa trước đo. Đơn vị ms, không trộn hai bảng Full và Common. Lưu bản gốc riêng theo run_id. Gửi Lũy phiên bản, lệnh, tệp đầu ra và số lượt lỗi.
 
 ## 11. Trình tự
@@ -88,11 +101,11 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 
 ## 12. Checklist
 
-- [ ] A01 · Vẽ tensor, lên phương án CPU và dự phòng RAM cùng Lũy → Thiết kế CNN
-- [ ] A02 · Tách bộ đọc theo split, kiểm shape lô và đầu ra mô hình → Loader và model
-- [ ] A03 · Kiểm tra giao tập trước khi học, lưu seed, log và trọng số đã chọn → Checkpoint nội bộ
-- [ ] A04 · Đọc lại trọng số, đo test ba mức và xuất bảng → CSV CNN
-- [ ] A05 · Đối chiếu log, gửi biểu đồ, minh chứng, chương và slide CNN → Báo cáo, slide và biểu đồ CNN
+- [x] A01 · Vẽ tensor, lên phương án CPU và dự phòng RAM cùng Lũy → Thiết kế CNN
+- [x] A02 · Tách bộ đọc theo split, kiểm shape lô và đầu ra mô hình → Loader và model
+- [x] A03 · Kiểm tra giao tập trước khi học, lưu seed, log và trọng số đã chọn → Checkpoint nội bộ
+- [x] A04 · Đọc lại trọng số, đo test ba mức và xuất bảng → CSV CNN
+- [x] A05 · Đối chiếu log, gửi biểu đồ, minh chứng, chương và slide CNN → Báo cáo, slide và biểu đồ CNN
 
 ## 13. Chạy module
 
@@ -108,9 +121,9 @@ Thực hiện đủ nhánh trong [kế hoạch kiểm thử](../TEST_PLAN.md). L
 
 |ID|Mục tiêu|Phụ trách|Loại|Điều kiện|Arrange|Act|Assert|Thực tế|Trạng thái|Minh chứng dự kiến|
 |---|---|---|---|---|---|---|---|---|---|---|
-|TC09|Kích thước CNN|Trâm|Unit|CNN và tập riêng|lô N ảnh|đọc tensor|shape N×1×64×160|CHƯA ĐO|NOT RUN|evidence/tests/TC09/|
-|TC10|Đầu ra CNN|Trâm|Unit|CNN và tập riêng|lô hợp lệ|chạy forward|shape N×5×32|CHƯA ĐO|NOT RUN|evidence/tests/TC10/|
-|TC11|Tách tập|Trâm|Integration|CNN và tập riêng|manifest.csv nhóm theo split|so từng cặp tập, source_id và dấu vết ảnh|không giao nguồn hoặc ảnh, đúng tỷ lệ theo mức, phát hiện mẫu cố ý đặt sai split|CHƯA ĐO|NOT RUN|evidence/tests/TC11/|
+|TC09|Kích thước CNN|Trâm|Unit|CNN và tập riêng|lô N ảnh|đọc tensor|shape N×1×64×160, nhãn N×5 `int64` (`2` ca trong `test_cnn.py`)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
+|TC10|Đầu ra CNN|Trâm|Unit|CNN và tập riêng|lô hợp lệ|chạy forward|shape N×5×32 (`N=16,4,1`), lưu metadata run, kiểm va chạm/thu hồi ghi, từ chối thiếu/sai identity & checksum (`8` ca)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
+|TC11|Tách tập|Trâm|Integration|CNN và tập riêng|manifest.csv nhóm theo split|so từng cặp tập, source_id và dấu vết ảnh|0 giao nguồn/pixel, đúng tỷ lệ 80/10/10, đọc ảnh `test` chỉ để kiểm toàn vẹn (không dùng khi học), gắn gốc ảnh loader và chặn `--skip-identity` (`5` ca)|PASS|evidence/tests/approved/A02-A04-cnn-tests.txt|
 |TC16|Trước và sau phòng thủ|Cả nhóm|Integration|Đủ ba bảng|manifest, common.csv và ba bảng đã khóa|đối chiếu hai phạm vi và đối chứng E|đạt E, báo chênh lệch không áp đặt chiều|CHƯA ĐO|NOT RUN|evidence/tests/TC16/|
 
 ## 16. Nghiệm thu
@@ -139,7 +152,7 @@ Vì sao cần validation? Giải thích N×5×32 và chọn checkpoint.
 
 ## 21. Git và PR
 
-Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Khi đã có develop, chạy git switch develop, git pull --ff-only rồi git switch -c feature/tram-cnn lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/tram-cnn. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
+Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Sau khi PR #1 đã merge và Lũy thông báo, chạy git switch develop, git pull --ff-only rồi git switch -c feature/tram-cnn lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/tram-cnn. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
 
 ## 22. Thời hạn
 

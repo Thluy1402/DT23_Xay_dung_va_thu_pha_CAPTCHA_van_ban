@@ -16,7 +16,7 @@ Python 3.11, Git, GitHub, IDE, Markdown, pytest, Pillow pytesseract. Cài riêng
 
 ## 4. Chuẩn bị
 
-Sau khi nhóm trưởng thông báo develop sẵn sàng, xem [cách clone](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
+Trong TEAM01, xem [cách clone và kiểm tra đúng bản PR trước merge](../GIT_WORKFLOW.md) và [cài đặt chung](../../README.md#setup). Dùng Python 3.11 x64, chọn .venv\Scripts\python.exe trong VS Code. Cài torch từ kho CPU trước khi cài requirements.txt. Không dùng pip toàn hệ thống. Từ thư mục chứa main.py, kiểm tra bằng PowerShell.
 
     $ocr = Join-Path $env:LOCALAPPDATA 'Programs\Tesseract-OCR'
     $env:Path = "$ocr;$env:Path"
@@ -67,6 +67,19 @@ Chỉ dùng CAPTCHA tự sinh trong lab cục bộ. Cấm thu ảnh công cộng
 |T04|Log OCR|Chương OCR, slide và biên bản đối chiếu|
 
 ## 10. Giao tiếp
+
+### TEAM01 · Trung tự kiểm tra [PR #1](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/pull/1)
+
+- [ ] Ghi SHA đã đọc, đối chiếu header, khóa, Full và Common, thời gian ms. Common chính thức chỉ dùng test của bản cuối đã khóa. Không ghép khác profile, phiên bản hoặc checksum.
+- [ ] Đối chiếu recognize và evaluate với CSV máy, khóa (run_id, method, sample_id).
+- [ ] Kiểm TC06–08 phân biệt ảnh hỏng trước đo, lỗi engine trong khi đo và blank. Kiểm mốc sau giải mã tới chuỗi dự đoán.
+- [ ] Ghi kết luận bằng tài khoản của mình, nêu điểm còn vướng. Gửi Lũy kết quả kiểm tra máy đã lọc thông tin riêng.
+
+Khi Lũy giao việc sau TEAM01, T01 ghi phiên bản engine, eng và giới hạn OCR. Gửi ghi chú môi trường, chưa cần dataset.
+
+### Giao diện v1
+
+Đối chiếu [chữ ký và lỗi từng hàm](../ARCHITECTURE.md) theo hợp đồng 1.0.0. T01 ghi phiên bản engine và eng. T02 nhận ảnh Pillow đã nạp, kiểm TC07–08 ở bước nạp. T03 tách lỗi engine khỏi chuỗi rỗng, trả một CSV theo run_id, gửi Quân số dòng test mỗi mức và checksum đầu vào. Xác nhận header, khóa, Full, Common và ms trong PR L01 trước tích hợp.
 
 Đọc [header và khóa](../DATA_CONTRACT.md), [thứ tự tích hợp](../management/INTEGRATION_PLAN.md) và [giao thức khảo sát](../SURVEY_PROTOCOL.md). Dùng một manifest.csv có split, cùng 15 ID test khóa trước đo. Đơn vị ms, không trộn hai bảng Full và Common. Lưu bản gốc riêng theo run_id. Gửi Lũy phiên bản, lệnh, tệp đầu ra và số lượt lỗi.
 
@@ -133,7 +146,7 @@ Khi OCR trả rỗng tính thế nào? Đo thời gian từ đâu?
 
 ## 21. Git và PR
 
-Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Khi đã có develop, chạy git switch develop, git pull --ff-only rồi git switch -c feature/trung-ocr lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/trung-ocr. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
+Xem [Git từng bước, xử lý conflict và reviewer](../GIT_WORKFLOW.md). Sau khi PR #1 đã merge và Lũy thông báo, chạy git switch develop, git pull --ff-only rồi git switch -c feature/trung-ocr lần đầu. Kiểm tra git diff, git add từng đường dẫn, git diff --cached, chạy git commit -m "docs(scope): describe changes" với loại, phạm vi và mô tả đúng thay đổi theo Conventional Commits bằng tài khoản mình, git push -u origin feature/trung-ocr. Mở PR vào develop, ghi mã, tác giả, nguồn hỗ trợ, lệnh test và log. Xác nhận sau review trước khi Lũy tích hợp.
 
 ## 22. Thời hạn
 

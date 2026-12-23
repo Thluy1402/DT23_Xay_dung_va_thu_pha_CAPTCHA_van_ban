@@ -1,0 +1,35 @@
+databases:
+  - name: quan-dt23-pg
+    plan: free
+    region: singapore
+    ipAllowList: []
+services:
+  - type: web
+    name: quan-dt23-survey
+    runtime: python
+    region: singapore
+    plan: free
+    branch: feature/quan-survey-evaluation
+    autoDeploy: false
+    buildCommand: pip install -r src/ui/render-requirements.txt
+    startCommand: python -m streamlit run src/ui/app.py --server.address 0.0.0.0 --server.port $PORT --server.headless true --server.fileWatcherType none --client.showErrorDetails none --client.toolbarMode minimal --browser.gatherUsageStats false
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: DT23_PARTICIPANT_ONLY
+        value: "1"
+      - key: DT23_OPEN
+        value: "0"
+      - key: DT23_INVITE_V2
+        sync: false
+      - key: DT23_EXPORT
+        sync: false
+      - key: DT23_IMAGES
+        sync: false
+      - key: DT23_IMAGES_2
+        sync: false
+      - key: DT23_DB
+        fromDatabase:
+          name: quan-dt23-pg
+          property: connectionString

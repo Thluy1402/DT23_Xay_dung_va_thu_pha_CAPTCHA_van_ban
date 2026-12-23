@@ -1,0 +1,20 @@
+{
+  "full": {
+    "common_sha256": "1909db0a8f2883676a5084c0fd02c029065f85f14bf37a60681666eac35563ae",
+    "contract_version": "1.0.0",
+    "dataset_version": "full-bf488be714c2bb22696d85802644af1c1688f2d41bff5dca41fd498efbc5f24a",
+    "manifest_sha256": "a0c41c3365af7d1325e94f4402b986c44d9503b12f5ccb24bdbc35273d393998",
+    "profile": "full"
+  },
+  "full_metadata": "9b68c39b6700b4b4bfb069895e5179323389e8874f68fe04e3028a21ef5bb2d8",
+  "mixed_rejected": true,
+  "previous_metadata": "956af598c20d97bbda2a9faba4022838a5706565e51daaddb1a5fa1452595a22",
+  "smoke": {
+    "common_sha256": "79201b733b592290e36c2c26db78db4359b6995233d89363cfe58096a94b12ae",
+    "contract_version": "1.0.0",
+    "dataset_version": "smoke-07ef1688697a5e4fa9529d27fc73491e8ac1eaef38a6f0cd1e6e1f4cd0cd76d2",
+    "manifest_sha256": "c0b33ba298a5b2910a947f37b49e7c3a05b8e82bff3168bee8399161bd925b98",
+    "profile": "smoke"
+  },
+  "smoke_metadata": "35ec81500ad39e81b53c089c02b46d3ca707e201735f8fedccd7a5bc02703eed"
+}

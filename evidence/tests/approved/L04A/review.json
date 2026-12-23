@@ -1,0 +1,20 @@
+{
+  "TC05": "PASS",
+  "fix": "Reject empty manifest, common and summary",
+  "full_roundtrip": false,
+  "regressions_before": "3 failed, 19 passed",
+  "source_sha256": {
+    "contracts.py": "28942e28526defbd5c1c9214c105c5c5a9eb3df67f7f391fc6d9fd42eb21befd",
+    "utils.py": "8eee1e276da87a1103c011d9356c47491735fc331cd7714674cf0fe8983fcb0a"
+  },
+  "synthetic_summary_2_of_3": {
+    "66.66666666666667": "accepted",
+    "66.67": "accuracy_pct: inconsistent percentage"
+  },
+  "tests": {
+    "review-common": "======================== 83 passed, 1 skipped in 0.57s ========================",
+    "review-dataset": "======================== 20 passed, 1 skipped in 3.49s ========================",
+    "review-generator": "============================= 18 passed in 2.91s ==============================",
+    "review-quick": "121 passed, 13 skipped in 14.31s"
+  }
+}

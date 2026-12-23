@@ -1,0 +1,18 @@
+{
+  "basis": "L03 verified full and smoke, synthetic machine keys. Repeat with real results at TC16.",
+  "full_roundtrip": false,
+  "issues": [
+    "Common stubs and missing normalize resolved",
+    "Skipped TC05 replaced with executable smoke integration test",
+    "File symlink unavailable. Windows junction escape rejected."
+  ],
+  "status": "PASS",
+  "tests": [
+    "tests/test_common.py::test_machine_join",
+    "tests/test_common.py::test_manifest_keys",
+    "tests/test_common.py::test_reject_foreign_common_key",
+    "tests/test_common.py::test_one_csv_one_run",
+    "tests/test_generator.py::test_tc05_smoke",
+    "tests/test_generator.py::test_tc05"
+  ]
+}

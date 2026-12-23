@@ -1,7 +1,5 @@
 data/captchas/*
 !data/captchas/.gitkeep
-!data/captchas/manifest.csv
-!data/captchas/common.csv
 !data/captchas/approved/
 evidence/**/*
 !evidence/**/
@@ -57,3 +55,5 @@ backups/
 # Local development instructions and detailed activity log
 /AGENTS.md
 /docs/management/CODEX_LOG.md
+/docs/presentation/Quan_demo.mp4
+/submission_files/

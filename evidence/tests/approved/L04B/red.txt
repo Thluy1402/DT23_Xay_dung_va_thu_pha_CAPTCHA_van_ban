@@ -1,0 +1,59 @@
+...........................F.FF..FFFFFFF.F                               [100%]
+================================== FAILURES ===================================
+______________ test_direct_and_disk_reader_agree[raw_incomplete] ______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+_________________ test_direct_and_disk_reader_agree[bad_sha] __________________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+_______________ test_direct_and_disk_reader_agree[bad_identity] _______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+________________ test_direct_and_disk_reader_agree[malformed] _________________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+______________ test_direct_and_disk_reader_agree[missing_field] _______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+______________ test_direct_and_disk_reader_agree[duplicate_key] _______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+_____________ test_direct_and_disk_reader_agree[replaced_sidecar] _____________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+_____________ test_direct_and_disk_reader_agree[missing_sidecar] ______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+_______________ test_direct_and_disk_reader_agree[replaced_csv] _______________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+________________ test_direct_and_disk_reader_agree[stale_raw] _________________
+tests\test_ocr_bundle.py:187: in test_direct_and_disk_reader_agree
+    with pytest.raises((ValueError, FileNotFoundError)):
+E   Failed: DID NOT RAISE any of (ValueError, FileNotFoundError)
+______________________ test_conflicting_raw_ocr_metadata ______________________
+evidence\reviews\L04B-REVIEW\probe.py:15: in test_conflicting_raw_ocr_metadata
+    with pytest.raises(ValueError):
+E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[raw_incomplete]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[bad_sha]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[bad_identity]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[malformed]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[missing_field]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[duplicate_key]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[replaced_sidecar]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[missing_sidecar]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[replaced_csv]
+FAILED tests/test_ocr_bundle.py::test_direct_and_disk_reader_agree[stale_raw]
+FAILED evidence/reviews/L04B-REVIEW/probe.py::test_conflicting_raw_ocr_metadata
+11 failed, 31 passed in 0.81s
