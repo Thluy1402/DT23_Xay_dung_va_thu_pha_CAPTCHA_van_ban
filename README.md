@@ -2,9 +2,9 @@
 
 **An toàn Thông tin · 31221010** · [Repository GitHub](https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban)
 
-> Bộ khung chạy được với Python 3.11. Generator hỗ trợ smoke và full. Nhận dạng, khảo sát và thống kê đang ở giai đoạn thiết kế. Chưa có kết quả thực nghiệm.
+> Bản tích hợp trên `develop` chạy với Python 3.11. Dùng [hướng dẫn lấy đúng phiên bản](#setup) để tái lập. Xem [bảng và biểu đồ sơ bộ](evidence/tests/approved/L04B/README.md) ngay trong repo.
 
-[Chạy bộ khung](#run) · [Kiểm thử](#tests) · [Phân công](#team) · [Tài liệu](#docs)
+[Chạy demo](#run) · [Kiểm thử](#tests) · [Phân công](#team) · [Tài liệu](#docs)
 
 ## Giới thiệu đề tài
 
@@ -12,7 +12,7 @@
 
 ## Bài toán nghiên cứu
 
-**CAPTCHA văn bản còn phân biệt được người với máy không?** Ở mỗi mức nhiễu, nhóm sẽ so sánh tỷ lệ đọc đúng toàn bộ chuỗi và thời gian cần để đưa ra câu trả lời. Mức nhiễu cao hơn có thể ảnh hưởng đến cả người dùng, vì vậy cần đo hai chỉ số cùng nhau.
+**CAPTCHA văn bản còn phân biệt được người với máy không?** Ở mỗi mức nhiễu, nhóm so sánh tỷ lệ đọc đúng toàn bộ chuỗi và thời gian cần để đưa ra câu trả lời. Mức nhiễu cao hơn có thể ảnh hưởng đến cả người dùng, vì vậy cần đo hai chỉ số cùng nhau.
 
 ## Mục tiêu
 
@@ -26,9 +26,9 @@ Chỉ dùng ảnh do nhóm tự sinh trong lab cục bộ. Không thu ảnh côn
 
 Người tham gia có quyền từ chối và rút lui theo [giao thức khảo sát](docs/SURVEY_PROTOCOL.md). Không ghi thông tin nhận dạng. Chỉ chia sẻ thống kê tổng hợp và minh chứng đã kiểm tra quyền riêng tư.
 
-## Chức năng dự kiến
+## Chức năng
 
-| Thành phần | Trách nhiệm | Đầu ra dự kiến |
+| Thành phần | Trách nhiệm | Đầu ra |
 |---|---|---|
 | Generator | Tạo ảnh ở ba mức Low, Medium, High | PNG và danh mục mẫu |
 | OCR và CNN | Đánh giá cùng tập kiểm thử đã khóa | Kết quả từng phương pháp theo lần đo |
@@ -37,22 +37,22 @@ Người tham gia có quyền từ chối và rút lui theo [giao thức khảo 
 
 ### Thông số thiết kế
 
-Ảnh PNG 160 × 64 px, nhãn 5 ký tự thuộc `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 ký tự), seed 42. Đầu vào CNN có dạng N × 1 × 64 × 160. Dùng CPU mặc định, GPU tùy chọn. Nhóm sẽ đánh giá lại quy mô theo tài nguyên thực tế.
+Ảnh PNG 160 × 64 px, nhãn 5 ký tự thuộc `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 ký tự), seed 42. Đầu vào CNN có dạng N × 1 × 64 × 160. Dùng CPU mặc định, GPU tùy chọn.
 
 | Mức | Đường nhiễu | Điểm nhiễu | Train | Validation | Test |
 |---|---:|---:|---:|---:|---:|
 | Low | 1 | 20 | 4.000 | 500 | 500 |
 | Medium | 3 | 80 | 4.000 | 500 | 500 |
 | High | 5 | 160 | 4.000 | 500 | 500 |
-| **Tổng dự kiến** | | | **12.000** | **1.500** | **1.500** |
+| **Tổng** | | | **12.000** | **1.500** | **1.500** |
 
-Mục tiêu 15.000 ảnh, chia 80/10/10 theo nguồn trước khi tạo biến thể. Các ảnh cùng nguồn nằm trong cùng một tập. Không dùng tập test để chọn tham số.
+Bộ full có 15.000 ảnh, chia 80/10/10 theo nguồn trước khi tạo biến thể. Các ảnh cùng nguồn nằm trong cùng một tập. Không dùng tập test để chọn tham số.
 
 ## Công nghệ sử dụng
 
-| Công việc | Công nghệ dự kiến |
+| Công việc | Công nghệ |
 |---|---|
-| Chạy bộ khung và kiểm kê | Python 3.11, thư viện chuẩn, packaging để đọc ràng buộc phiên bản |
+| Chạy demo và kiểm kê | Python 3.11, thư viện chuẩn, packaging để đọc ràng buộc phiên bản |
 | Ảnh và nhận dạng | Pillow, Tesseract OCR, pytesseract, PyTorch |
 | Giao diện và phân tích | Streamlit, NumPy, Pandas, Matplotlib |
 | Kiểm thử và cộng tác | pytest, Git, GitHub, Markdown |
@@ -80,7 +80,7 @@ flowchart LR
 3. Mời ít nhất 10 người, mỗi người giải cùng 15 ảnh theo thứ tự xáo riêng. Mục tiêu tối thiểu 150 lượt hợp lệ.
 4. Tính riêng từng bảng theo phương pháp và mức. Câu sai hoặc trống vẫn thuộc mẫu số. Báo tỷ lệ đúng toàn chuỗi, trung bình và trung vị thời gian (ms), số lượt thiếu và tỷ lệ lỗi kỹ thuật.
 
-Thời gian người tính từ lúc ảnh hiển thị đến khi gửi. Thời gian máy gồm tiền xử lý đến dự đoán, loại trừ huấn luyện và khởi tạo một lần. Các lượt của cùng người có liên quan với nhau. Không suy rộng từ mẫu nhỏ.
+Thời gian người tính từ khi máy chủ gửi ảnh cho giao diện đến khi nhận biểu mẫu, có thể gồm độ trễ mạng. Thời gian máy gồm tiền xử lý đến dự đoán, loại trừ huấn luyện và khởi tạo một lần. Các lượt của cùng người có liên quan với nhau. Không suy rộng từ mẫu nhỏ.
 
 ## Cấu trúc thư mục chi tiết
 
@@ -157,7 +157,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
             .gitkeep – [Quân] Giữ thư mục evidence/screenshots
         tests/
             .gitkeep – [Lũy] Giữ thư mục evidence/tests
-    main.py – [Lũy] Hiển thị trạng thái L04A
+    main.py – [Lũy] Trạng thái và lệnh so sánh sơ bộ
     models/
         .gitkeep – [Trâm] Giữ thư mục models
     requirements.txt – [Lũy] Phiên bản Python trực tiếp và gián tiếp
@@ -180,6 +180,8 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
             __init__.py – [Quân] Khai báo gói evaluation
             charts.py – [Quân] Vẽ biểu đồ
             comparison.py – [Quân] So sánh ba phương pháp
+            locked.py – [Lũy] Đối chiếu bộ bàn giao
+            ocr_bundle.py – [Lũy] Xác minh bộ OCR
             metrics.py – [Quân] Tính chỉ số
         generator/
             __init__.py – [Lũy] Khai báo gói generator
@@ -205,6 +207,7 @@ DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban/
         test_generator.py – [Lũy] Kiểm thử generator
         test_integration.py – [Lũy] Kiểm thử integration
         test_metrics.py – [Quân] Kiểm thử metrics
+        test_ocr_bundle.py – [Lũy] Hồi quy reader OCR
         test_ocr.py – [Trung] Kiểm thử ocr
         test_survey.py – [Quân] Kiểm thử survey
 ```
@@ -226,11 +229,20 @@ Mỗi thành viên viết phần báo cáo và slide của mình, cùng hỗ tr�
 
 ## Hướng dẫn cài đặt
 
-Cài [Python 3.11 x64](https://www.python.org/downloads/windows/) với Python Launcher và Git. Mở PowerShell ở thư mục cha sau khi nhóm đã chia sẻ mã. Nếu đã có bản dự án, bỏ qua hai dòng đầu và mở terminal tại thư mục chứa main.py.
+**Bản tích hợp** nằm trên `develop`. Nhánh mặc định `main` ở `cee2f3f` khi kiểm tra và dự kiến nhận bản phát hành cuối sau nghiệm thu. Clone mặc định có thể lấy mã cũ. Để tái lập đúng phiên bản đã kiểm tra, dùng một thư mục cha mới trong PowerShell với Git và [Python 3.11 x64](https://www.python.org/downloads/windows/) có Python Launcher. Dừng nếu một lệnh lỗi. Lưu hướng dẫn này trước khi chuyển về commit cũ vì README tại mốc đó chưa có các bước dưới đây.
 
 ```powershell
-git clone https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban.git
-cd DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban
+git clone --branch develop https://github.com/Thluy1402/DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban.git
+Set-Location DT23_Xay_dung_va_thu_pha_CAPTCHA_van_ban
+git switch --detach ad55033c266ddc67b7915a71efb68cf98a75abfe
+git rev-parse HEAD
+```
+
+HEAD phải khớp đủ 40 ký tự trong lệnh trên. Đây là bản chỉ dùng để tái lập. Muốn xem đầu nhánh develop hiện tại, bỏ bước switch trong bản clone mới và ghi lại SHA thực tế. Với gói giải nén đã xác minh, bỏ khối Git. Luôn chạy tại thư mục chứa main.py. Không chuyển nhánh trong thư mục đang có công việc chưa lưu.
+
+### Python 3.11 trên Windows
+
+```powershell
 py -3.11 --version
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 -m pip --version
@@ -280,28 +292,113 @@ Kỳ vọng phiên bản 5.5.6.20261219 và danh sách có eng. Nếu thiếu en
 
 ## Hướng dẫn chạy
 
+### Chọn cách trình diễn
+
+|Mục đích|Cần chuẩn bị|
+|---|---|
+|Xem kết quả đã lưu|Mở [bảng và biểu đồ L04B](evidence/tests/approved/L04B/README.md) ngay trong repo. Không cần Python hay dữ liệu riêng.|
+|Xem trạng thái và trợ giúp|Python 3.11. main.py là CLI. Giao diện khảo sát dùng lệnh Streamlit riêng.|
+|Thử khảo sát cục bộ|Các gói Python và bộ smoke 150 ảnh. Chỉ dùng dữ liệu thử.|
+|Tạo lại bảng so sánh|Bộ full 15.000 ảnh đã xác minh và bốn tệp bàn giao đúng SHA. Không huấn luyện hay gọi Tesseract để đọc lại kết quả.|
+|Thực thi nhận dạng OCR|Cần engine Tesseract và eng bên cạnh pytesseract. Không cần chạy lại thực nghiệm để demo.|
+
+Chạy sau khi tạo .venv. Biến $py dùng lại trong các phần bên dưới. Đặt lại biến mỗi khi mở PowerShell mới, kể cả terminal chạy suite.
+
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 main.py
-.\.venv\Scripts\python.exe -X utf8 scripts/check_environment.py
-.\.venv\Scripts\python.exe -X utf8 scripts/check_submission.py --mode scaffold
+$py = '.\.venv\Scripts\python.exe'
+& $py -X utf8 main.py
+& $py -X utf8 main.py --help
 ```
 
-Lệnh đầu in trạng thái, không cần ảnh. Script môi trường kiểm cả chương trình Tesseract trên PATH, thiếu engine sẽ báo INCOMPLETE dù các gói Python đã đúng. Chế độ scaffold kiểm cấu trúc bản chia sẻ, không quét môi trường ảo.
+### Dữ liệu ngoài Git
+
+Git không chứa bộ ảnh đầy đủ, checkpoint hoặc khảo sát thô. Nếu được cấp dữ liệu, giữ nguyên cây thư mục theo [hướng dẫn dữ liệu](data/README.md). Mỗi bộ gồm images/, manifest.csv, common.csv và metadata.json. Smoke ở data/captchas/smoke/, full ở data/captchas/. Đường dẫn ảnh tính từ gốc dự án.
+
+Chọn đúng một profile. **Chỉ sinh khi chưa có bộ tương ứng** trong bản làm việc riêng. Nếu đã có dữ liệu, bỏ qua khối sinh và chỉ xác minh. Không chạy đồng thời, ghi đè hoặc tự xóa khóa.
+
+```powershell
+# Sinh smoke để thử giao diện
+& $py -X utf8 -m src.generator.dataset_builder --profile smoke
+```
+
+```powershell
+# Sinh full khi cần tái lập bảng so sánh
+& $py -X utf8 -m src.generator.dataset_builder --profile full
+```
+
+Xác minh riêng bộ đang có. Đối chiếu toàn bộ phiên bản theo data/README.md, smoke bắt đầu bằng smoke-07ef1688 và full PA1-v1 bằng full-bf488be7. Nếu lệch, giữ nguyên bộ lỗi, dừng ghép, kiểm tra phiên bản mã, Pillow, FreeType, phông và cấu hình. Không sửa checksum.
+
+```powershell
+& $py -X utf8 -m src.generator.dataset_builder --profile smoke --verify
+```
+
+```powershell
+& $py -X utf8 -m src.generator.dataset_builder --profile full --verify
+```
+
+### Demo Streamlit với smoke
+
+Mở terminal riêng ở gốc bản thử không có thông tin kết nối dịch vụ, biến triển khai hay dữ liệu khảo sát thật. Chọn cổng trống nếu 8501 đang bận.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m streamlit run src/ui/app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+```
+
+Mở http://127.0.0.1:8501, chọn **Chạy thử** và **Khảo sát**. Kiểm tra đồng ý hoặc từ chối, trả lời 15 ảnh rồi xác nhận, sau đó xem **Thống kê**. Có thể rút lui trước xác nhận. Dữ liệu thử ghi dưới data/survey/smoke/. Dừng bằng Ctrl+C. Không mở khảo sát thật để demo. Khi thiếu ảnh, dùng các biểu đồ đã duyệt bên trên.
+
+### So sánh từ hiện vật đã khóa
+
+Chỉ dành cho người có quyền truy cập. Theo bố trí mặc định, đặt DT23_HANDOFF cạnh thư mục dự án, ngoài Git. Giữ nguyên tên và byte của các tệp sau.
+
+```text
+DT23_HANDOFF/
+  Trung_OCR/results_v3.csv
+  Trung_OCR/results_v3.metadata.json
+  Tram_CNN/L05_cnn_handoff.zip
+  Quan_Survey/Human-FINAL-v2.zip
+```
+
+ZIP CNN đã chứa checkpoint cnn_best.pt, cấu hình và kết quả run full_l03_seed42_py311_f5. ZIP Human chứa bản xuất và sổ phiên. Không giải nén vào repo. So SHA-256 theo tên tệp trong [audit](evidence/tests/approved/L04B/audit.json). Nếu thiếu hoặc sai, dừng và xin đúng bộ được cấp. Không dùng dữ liệu thay thế. Sau khi xác minh full, chạy với thư mục đầu ra mới.
+
+```powershell
+& $py -X utf8 main.py --handoff ../DT23_HANDOFF --output evidence/comparison/preliminary
+```
+
+Nếu đặt nơi khác, thay đối số --handoff bằng thư mục gốc thực tế. Đầu ra gồm full_test.csv và common.csv, hai PNG cùng tên và report.json. Chỉ công bố bản tổng hợp đã rà soát. Không đưa report.json nội bộ, tệp bàn giao, thông tin mời hay đáp án lên Git.
 
 <a id="tests"></a>
 
 ## Hướng dẫn kiểm thử
 
+Sau khi cài các gói, các lệnh sau dùng được trên clone chưa có ảnh và tệp bàn giao. Kiểm tra môi trường báo INCOMPLETE nếu thiếu Tesseract trên PATH.
+
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 -m pytest --collect-only -q
-.\.venv\Scripts\python.exe -X utf8 -m pytest -q
+& $py -X utf8 scripts/check_environment.py
+& $py -X utf8 scripts/check_submission.py --mode scaffold
+& $py -X utf8 -m pytest --collect-only -q
+& $py -X utf8 -m pytest tests/test_ocr_bundle.py tests/test_metrics.py -q
 ```
 
-[Kế hoạch kiểm thử](docs/TEST_PLAN.md) gồm TC01–TC16. Kết quả ENV01 là 16 ca được thu thập và 16 ca bị bỏ qua do chưa triển khai. Dùng `.\.venv\Scripts\python.exe -X utf8 scripts/check_submission.py --mode final` để rà hồ sơ cuối kỳ. Mã thoát 0 chỉ xác nhận lệnh đã chạy.
+**Chạy suite có dữ liệu** trong terminal riêng sau khi chuẩn bị cả hai profile, Tesseract và bộ bàn giao trên. TC06 đọc bản sao nguyên byte của results_v3.csv và results_v3.metadata.json lần lượt tại evidence/ocr/results.csv và evidence/ocr/results.metadata.json. Nếu tệp đích đã có, kiểm SHA trước và dừng khi khác. Không ghi đè. Hai biến môi trường dưới đây chỉ dùng trong phiên kiểm thử. DT23_FULL_TEST=1 bật roundtrip tạm thời, cần thêm thời gian và dung lượng.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$env:DT23_HANDOFF = (Resolve-Path ../DT23_HANDOFF).Path
+$env:DT23_FULL_TEST = '1'
+& $py -X utf8 -m pytest -q -rs --tb=short -p no:cacheprovider
+```
+
+Theo [kế hoạch kiểm thử](docs/TEST_PLAN.md), TC16 chính thức cần DT23_COORDINATOR_RECORD trỏ tới hồ sơ đối soát riêng đã kiểm chứng theo [giao thức](docs/SURVEY_PROTOCOL.md). Khi chưa có, giữ SKIPPED, không tạo ánh xạ từ UUID. [Log L04B](evidence/tests/approved/L04B/full.txt) ghi 241 đạt, 0 lỗi, 2 bỏ qua (symlink Windows và TC16). Kết quả phụ thuộc nền tảng và hiện vật.
+
+```powershell
+& $py -X utf8 scripts/check_submission.py --mode final
+```
+
+Mã thoát 0 chỉ xác nhận đã kiểm kê. Kiểm riêng sản phẩm và đường dẫn trong [checklist](docs/SUBMISSION_CHECKLIST.md). Thư mục preliminary không tự đáp ứng các đường dẫn cố định của bộ nộp.
 
 ## Hướng dẫn làm việc với GitHub
 
-Dùng tài khoản cá nhân, tạo nhánh tính năng từ develop khi nhánh này sẵn sàng. Mở Pull Request vào develop kèm mã nhiệm vụ, tác giả, thay đổi và kết quả kiểm tra. Lũy review các PR của thành viên. Một thành viên phù hợp review PR của Lũy. Chỉ tích hợp vào main sau kiểm thử và nghiệm thu.
+Dùng tài khoản cá nhân, tạo nhánh tính năng từ develop sau khi đồng bộ. Mở Pull Request vào develop kèm mã nhiệm vụ, tác giả, thay đổi và kết quả kiểm tra. Lũy review các PR của thành viên. Một thành viên phù hợp review PR của Lũy. Chỉ tích hợp vào main sau kiểm thử và nghiệm thu.
 
 Khi gặp lỗi, gửi nhóm trưởng lệnh, phiên bản, tệp liên quan và các bước tái hiện đã loại thông tin riêng. Chủ module đọc, hiểu và kiểm tra lại trước khi xác nhận. Xem [quy trình Git](docs/GIT_WORKFLOW.md) và [chính sách dữ liệu](data/README.md).
 
@@ -317,7 +414,19 @@ Lịch tính theo ngày tương đối. Xem [kế hoạch ba tuần](docs/PROJEC
 
 ## Trạng thái dự án
 
-L03 đã sinh và kiểm tra [bộ full 15.000 ảnh](data/README.md) cục bộ. Dùng `python -m src.generator.dataset_builder --profile full --verify` để kiểm tra bộ đã có. L02 đã sinh [150 ảnh smoke](data/README.md) cục bộ. Chạy generator bằng `python -m src.generator.dataset_builder` trong bản sạch. main.py hiển thị trạng thái L04A và lệnh kiểm tra. Full PA1-v1 loại 50 nhãn smoke và đã được Lũy nghiệm thu. [Minh chứng train](evidence/generator/approved/L03/L03-train.png) · [Kiểm thử L03-FINAL](evidence/tests/approved/L03-FINAL-pytest.txt). Chưa dùng để đánh giá chính thức. [Ảnh đối chiếu](evidence/generator/approved/L02-smoke.png) · [Nhật ký pytest](evidence/tests/approved/L02-review.txt). L04A đã kiểm khóa bảng máy bằng dữ liệu tổng hợp, TC05 PASS. main.py hiển thị Common đã triển khai, Integration chưa triển khai. Chưa huấn luyện hay thu thập khảo sát. Đã kiểm tra các phụ thuộc Python trên Windows x64. Đã kiểm tra kết nối Tesseract và ngôn ngữ eng trên Windows x64.
+Bản tích hợp đã có Generator, OCR, CNN, khảo sát và thống kê. [Kết quả sơ bộ](evidence/tests/approved/L04B/README.md) trên Common gồm Human 159/165, OCR 1/15 và CNN 15/15. Full Test gồm OCR 286/1.500 và CNN 1.494/1.500. Không nhân số dự đoán máy theo số phiên.
+
+Có 11 phiên, 165 lượt hợp lệ. Điều phối viên xác nhận 11 người khác nhau. Đối soát độc lập còn chờ, TC16 chưa đạt nghiệm thu chính thức. Xem [minh chứng train](evidence/generator/approved/L03/L03-train.png) và [mẫu smoke](evidence/generator/approved/L02-smoke.png).
+
+### Hồ sơ học phần và demo
+
+Theo “Danh mục 30 đề tài báo cáo cuối kỳ – An toàn Thông tin (31221010)”, ĐT23 trang 9–10 và quy định trang 12–15, nhóm nộp NhomXX_DT23.zip với số nhóm thật. Cần mã nguồn, cấu hình, kiểm thử, dữ liệu mẫu, minh chứng, hướng dẫn và các sản phẩm sau.
+
+- BaoCao.pdf 10–20 trang không tính phụ lục, Slide.pdf hoặc Slide.pptx. Ghi nguồn theo IEEE hoặc APA, khai báo AI và đóng góp có xác nhận.
+- Nộp video_demo.mp4 tối đa 5 phút. Nếu tệp quá lớn, ghi đường dẫn có quyền xem trong README.txt. Khi thuyết trình, demo trực tiếp chức năng chính và một kịch bản tấn công–phòng thủ trong lab. Chỉ dùng video thay demo khi môi trường gặp lỗi.
+- Kèm mã sinh ảnh, OCR, CNN, bảng tỷ lệ theo mức, thời gian so sánh người và máy cùng dữ liệu khảo sát đã đồng ý và ẩn danh. Đề yêu cầu ít nhất 10 người. Bảng đối soát riêng của nhóm không thuộc bản công khai.
+
+Dữ liệu mẫu và tệp được phép giao cho giảng viên cần chuẩn bị riêng. Không đưa định danh cá nhân, sổ phiên, khóa, mật khẩu hay dữ liệu thô lên GitHub. Bản clone không phải gói nộp hoàn chỉnh.
 
 <a id="docs"></a>
 
